@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cmd //c \"for /f \\\\\"tokens=5\\\\\" %a in \\('netstat -ano ^| findstr :8000'\\) do taskkill /F /PID %a 2>nul\")",
+      "Bash(cmd //c \"taskkill /F /IM python.exe 2>nul\")",
+      "Bash(node -e \"try{console.log\\(require\\('tailwindcss/package.json'\\).version\\)}catch\\(e\\){console.log\\(e.message\\)}\")"
+    ]
+  }
+}

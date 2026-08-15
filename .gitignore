@@ -1,0 +1,33 @@
+# === Python ===
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# === Secrets (never commit) ===
+.env
+.env.*
+!.env.example
+
+# === Node / frontend ===
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# === Model weights (downloaded from HuggingFace) ===
+backend/models/
+
+# === Vector database data (generated) ===
+data/chroma/
+backend/data/chroma/
+
+# === Claude Code local settings ===
+.claude/settings.local.json
+
+# === Editor / OS ===
+.idea/
+.DS_Store
+Thumbs.db
