@@ -26,8 +26,8 @@ class Settings(BaseSettings):
 
 
       # 为每个字段添加明确的类型注解，包括默认值
-    LLM_PROVIDER: str = "openai"
-    LLM_MODEL: str = "deepseek-chat"  # 关键：必须加上类型注解 ': str'
+    LLM_PROVIDER: str = "deepseek"
+    LLM_MODEL: str = ""  # 留空则用 model_client.PROVIDER_CONFIG 中该 provider 的默认模型，可显式覆盖
     LLM_API_KEY: str = ""
     LLM_TEMPERATURE: float = 0.7      # 浮点数用 float
     LLM_MAX_TOKENS: int = 4096        # 整数用 int
