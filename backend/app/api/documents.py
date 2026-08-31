@@ -32,12 +32,11 @@ class DocumentGenerateResponse(BaseModel):
 @router.post('/generate',response_model=DocumentGenerateResponse)
 async def generate(request:DocumentGenerateRequest,user=Depends(get_current_user)):
     agent=DocumentAgent()
-    retrieval_agent=RetrievalAgent()
+    retrieval_agent=await RetrievalAgent.create()
 
     references=[]
     if request.use_references:
         references=await retrieval_agent.retrieve(
-            request.query,
             query=request.query,
             top_k=3
             )
@@ -62,7 +61,7 @@ async def generate_document_stream(request: DocumentGenerateRequest, user=Depend
     async def generate():
         try:
             agent = DocumentAgent()
-            retrieval_agent = RetrievalAgent()
+            retrieval_agent = await RetrievalAgent.create()
             references = []
             if request.use_references:
                 references = await retrieval_agent.retrieve(query=request.query, top_k=3)

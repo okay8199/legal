@@ -5,6 +5,7 @@ from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.memory import MemorySaver
 from langchain_core.messages import BaseMessage ,HumanMessage,AIMessage
 from langgraph.graph.message import add_messages
+from langgraph.config import get_stream_writer
 
 from app.agents.intent_agent import IntentAgent
 from app.agents.qa_agent import QAAgent
@@ -32,7 +33,7 @@ class LegalMindWorkflow:
         self.intent_agent = IntentAgent()
         self.qa_agent = QAAgent()
         self.document_agent = DocumentAgent()
-        self.retrieval_agent = RetrievalAgent()
+        self.retrieval_agent = None  # 延迟初始化：RetrievalAgent.create() 是异步工厂
         # self.checkpointer = MemorySaver()
         self._graph=None
     
@@ -71,16 +72,21 @@ class LegalMindWorkflow:
         return {"intent":intent}
     
     async def _retrieval_node(self,state:AgentState) ->dict:
+        if self.retrieval_agent is None:
+            self.retrieval_agent = await RetrievalAgent.create()
         cases = await self.retrieval_agent.retrieve(query=state.get("query"),top_k=5)
         return {"retrieved_cases":cases}
     
     async def _qa_node(self,state:AgentState) ->dict:
         cases = state['retrieved_cases']
         messages = state['messages']
+        writer = get_stream_writer()
 
         full_text =''
         async for chunk in self.qa_agent.stream_answer(cases,messages):
-            full_text += chunk.content or ''
+            content = chunk.content or ''
+            full_text += content
+            writer({'content': content})  # 逐 token 写流，供 stream_mode="custom" 消费
 
         return {
             "response":full_text,
@@ -139,7 +145,7 @@ class LegalMindWorkflow:
         config = {"configurable":{"thread_id":thread_id}}
         init_stat ={
             "query":query,
-            "message": [HumanMessage(content=query)],
+            "messages": [HumanMessage(content=query)],
         }
         result = await self.get_graph().ainvoke(init_stat,config=config)
         return result
@@ -148,17 +154,12 @@ class LegalMindWorkflow:
         config = {"configurable":{"thread_id":thread_id}}
         init_stat ={
             "query":query,
-            "message": [HumanMessage(content=query)],
+            "messages": [HumanMessage(content=query)],
         }
-        async for chunk ,metadata in self.get_graph().astream(init_stat,
-                                                              config=config,
-                                                              # stream_mode: "messages" 指定返回类型为下面两个
-                                                               # chunk: 消息内容片段
-                                                               #  (通常是 AIMessage 或包含文本的块)
-                                                               # # metadata: 关于这个消息的元数据信息
-                                                              stream_mode ="messages"
-
-                                                              ):
-            yield chunk,metadata
+        # stream_mode="custom" 只产出 get_stream_writer() 写入的自定义值（即 QA 的逐 token）
+        async for chunk in self.get_graph().astream(init_stat,
+                                                    config=config,
+                                                    stream_mode="custom"):
+            yield chunk
 
 workflow = LegalMindWorkflow()

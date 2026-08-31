@@ -5,7 +5,6 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from typing import List, Optional
 
-from app.agents.retriever_agent import RetrievalAgent
 from app.service.case_service import CaseService
 
 router = APIRouter()
@@ -31,17 +30,12 @@ async def search_cases_get(
 court: Optional[str] = Query(None, description="法院"),
 case_type: Optional[str] = Query(None, description="案件类型"),
 limit: int = Query(10, ge=1, le=100)):
-    filters={}
-    if court:
-        filters['court']=court
-    if case_type:
-        filters['case_type']=case_type
-
-    agent=RetrievalAgent()
-    results=await agent.search(query=q,
-                               filter=filters,
-                               top_k=limit
-                               )
+    service=CaseService()
+    results=await service.search(query=q,
+                                 court=court,
+                                 case_type=case_type,
+                                 limit=limit
+                                 )
     return {'cases':results,'total':len(results)}
 
 

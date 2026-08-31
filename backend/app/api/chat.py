@@ -100,15 +100,13 @@ async def stream_message(request: ChatRequest, user=Depends(get_current_user)):
         try:
             # 6. 调用 LangGraph workflow 的 astream 方法，异步迭代每个输出块
             #    workflow.astream 会根据 query 和 thread_id 执行图，并逐步返回结果
-            async for chunk, metadata in workflow.astream(query=query, thread_id=session_id):
-                # metadata 中包含了当前执行到的节点信息
-                node = metadata.get("langgraph_node") if metadata else None
-                
-                # 7. 只有当节点是 "qa"（问答生成节点）且内容不为空时，才向客户端推送
-                if node == "qa" and chunk.content:
-                    full_text += chunk.content           # 累积完整回复
+            async for chunk in workflow.astream(query=query, thread_id=session_id):
+                # stream_mode="custom" 只产出 QA 节点的逐 token（dict: {'content': ...}）
+                content = chunk.get('content') if isinstance(chunk, dict) else None
+                if content:
+                    full_text += content           # 累积完整回复
                     # 以 SSE（Server-Sent Events）格式推送数据：data: {...}\n\n
-                    yield f"data: {json.dumps({'content': chunk.content}, ensure_ascii=False)}\n\n"
+                    yield f"data: {json.dumps({'content': content}, ensure_ascii=False)}\n\n"
 
             # 8. 获取图的最终状态（用于提取来源、兜底回复等）
             graph = workflow.get_graph()
@@ -179,7 +177,7 @@ async def _get_owned_session(session_id:str,user_info:dict)->ChatSession:
 '''----------指定某一会话 显示该会话的所有信息-------------'''
 @router.get('/sessions/{session_id}/messages')
 async def get_session_messages(session_id:str,user=Depends(get_current_user),limit:int=10):
-    session=_get_owned_session
+    session=await _get_owned_session(session_id,user)
     messages=await ChatMessageRecord.filter(chat_session=session).order_by('-created_at').limit(limit)
     return {
         'messages':[{'role':m.role,'content':m.content} for m in messages]
@@ -190,7 +188,7 @@ async def get_session_messages(session_id:str,user=Depends(get_current_user),lim
 '''----------------删除某一会话------------------'''
 @router.delete('/sessions/{session_id}')
 async def delete_session(session_id:str,user:User=Depends(get_current_user)):
-    session=_get_owned_session
+    session=await _get_owned_session(session_id,user)
     '''删除会话'''
     await session.delete()
     return {'message':' Session deleted'}

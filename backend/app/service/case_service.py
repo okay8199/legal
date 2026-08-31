@@ -1,6 +1,7 @@
 '''查询案例'''
 
-from typing import List,Dict,Optional
+from typing import List, Optional
+from tortoise.expressions import Q
 from app.models.Case import Case
 
 class CaseService:
@@ -31,7 +32,12 @@ class CaseService:
 
         qs=Case.all()
         if query:
-            qs=qs.filter(content=query)
+            qs=qs.filter(
+                Q(title__icontains=query)
+                | Q(summary__icontains=query)
+                | Q(content__icontains=query)
+                | Q(case_number__icontains=query)
+            )
 
         if case_type:
             qs=qs.filter(case_type=case_type)

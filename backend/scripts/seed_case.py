@@ -58,6 +58,6 @@ async def seed():
     await Tortoise.close_connections()
 
 if __name__ == "__main__":
-    print("🚀 开始插入种子数据...")
+    print("---开始插入种子数据...")
     asyncio.run(seed())
-    print("✅ 种子数据插入完成")
+    print("---种子数据插入完成")

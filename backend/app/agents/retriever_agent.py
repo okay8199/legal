@@ -32,7 +32,7 @@ class RetrievalAgent:
         
         '''
         #初始检索--多路召回
-        candidates=await self.retrieve.retrieve(
+        candidates=await self.retriever.retrieve(
             query,
             top_k=top_k *3,
             filters=filters
