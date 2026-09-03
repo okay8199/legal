@@ -51,7 +51,7 @@ class LegalMindWorkflow:
         workflow.set_entry_point("intent_recognition")
         # 意图识别后按意图类型路由
         workflow.add_conditional_edges("intent_recognition",self._router_by_intent,{
-            "qa":"case_retrieval",
+            "qa":"qa_generation",
             "search":"case_retrieval",
             "document":"document_generation"
         })
@@ -77,35 +77,49 @@ class LegalMindWorkflow:
         cases = await self.retrieval_agent.retrieve(query=state.get("query"),top_k=5)
         return {"retrieved_cases":cases}
     
-    async def _qa_node(self,state:AgentState) ->dict:
-        cases = state['retrieved_cases']
+    async def _qa_node(self, state: AgentState) -> dict:
+        """
+        ReAct 模式问答：不再从外部传入 cases，
+        由 QAAgent 内部自主决定是否调用检索工具
+        """
         messages = state['messages']
         writer = get_stream_writer()
 
-        full_text =''
-        async for chunk in self.qa_agent.stream_answer(cases,messages):
+        full_text = ''
+        async for chunk in self.qa_agent.stream_answer(messages):
             content = chunk.content or ''
             full_text += content
-            writer({'content': content})  # 逐 token 写流，供 stream_mode="custom" 消费
+            writer({'content': content})  # 逐 token 写流
 
         return {
-            "response":full_text,
-            "messages":[AIMessage(content=full_text)],
-            "sources":self.qa_agent._extract_sources(cases)
-            }
+            "response": full_text,
+            "messages": [AIMessage(content=full_text)],
+            "sources": self.qa_agent.current_sources(),
+        }
+
     
     async def _document_node(self, state: AgentState) -> dict:
-        response = await self.document_agent.generate(
-            document_type=state.get("document_type", "起诉状"),
-            params=state.get("document_params", {}),
-            query=state["query"]
-        )
-        content = response["content"]
+        writer = get_stream_writer()
+        document_type = state.get("document_type", "起诉状")
+        params = state.get("document_params", {})
+        query = state["query"]
+        references = None  # 文书生成暂未接入检索参考，留空
+
+        full_text = ""
+        async for chunk in self.document_agent.astream_generate(
+            document_type=document_type,
+            params=params,
+            query=query,
+            references=references
+        ):
+            content = chunk.content or ""
+            full_text += content
+            writer({"content": content})  # 逐 token 写流，供 stream_mode="custom" 消费
         return {
-            "response": content, 
-            "sources": response.get("references", []),
-            "messages":[AIMessage(content=content)],
-            }
+            "response": full_text,
+            "sources": [],
+            "messages": [AIMessage(content=full_text)],
+        }
 
     async def _output_node(self,state:AgentState) ->dict:
 

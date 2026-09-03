@@ -28,10 +28,10 @@ class DocumentAgent:
         template_key=self.DOCUMENT_TYPES.get(document_type,'civil_complaint')
         template=DOCUMENT_TEMPLATES.get(template_key,'')
          
-        prompt=ChatPromptTemplate.from_messages(
+        prompt=ChatPromptTemplate.from_messages([
                      ('system','你是一位专业的法律文书撰写专家，请根据用户需求和法律规范生成专业的法律文书'),
                      ('human',self.build_user_prompt(document_type,params,query,references,template))
-                 )
+                 ])
         chain =prompt | self.llm 
         return chain
 

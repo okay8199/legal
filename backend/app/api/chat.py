@@ -5,13 +5,10 @@
 按 session_id（= thread_id）跨轮次/跨进程恢复；
 ChatMessageRecord 供侧边栏 UI。
 """
-from turtle import title
 import uuid
 import json
 import logging
-from venv import create
 from fastapi import APIRouter, HTTPException, Depends
-from fastapi.encoders import isoformat
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import Optional, List
@@ -114,7 +111,7 @@ async def stream_message(request: ChatRequest, user=Depends(get_current_user)):
             state = await graph.aget_state(config)   # 获取该会话的最新状态
             values = state.values or {}
 
-            # 9. 兜底逻辑：如果 LLM 流式没有输出（例如 search/document 意图走的是工具路径），
+            # 9. 兜底逻辑：如果 LLM 流式没有输出（例如 search 意图走的是工具路径），
             #    则使用最终状态中的 response 一次性输出
             if not full_text:
                 fallback = values.get("response", "")

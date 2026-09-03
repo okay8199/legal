@@ -1,19 +1,20 @@
 '''聊天数据模型'''
-from pydoc import describe
 
 from tortoise import fields
 from tortoise.models import Model
 
+## 场景1：获取会话列表（只需要会话信息，不需要消息内容）
 class ChatSession(Model):
     id=fields.IntField(pk=True)
     user=fields.ForeignKeyField('models.User',related_name='chat_sessions',on_delete=fields.CASCADE)
     session_id=fields.CharField(max_length=100,unique=True,description='会话ID')
-    creatd_at=fields.DatetimeField(auto_now_add=True,description='创建时间')
+    created_at=fields.DatetimeField(auto_now_add=True,description='创建时间')
 
     class Meta:
         table='chat_session'
 
 
+## 场景2：获取某个会话的所有消息
 class ChatMessageRecord(Model):
     id = fields.IntField(pk=True)
     chat_session = fields.ForeignKeyField("models.ChatSession",

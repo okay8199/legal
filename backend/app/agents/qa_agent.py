@@ -1,103 +1,161 @@
-"""法律问答 Agent — 基于检索到的案例回答法律问题"""
+"""
+法律问答 Agent — 基于检索到的案例回答法律问题（生产化版本）
 
+相对原版的增强点：
+1. 预算制：步数上限 / 连续失败阈值 / 单次工具超时，替代写死的 3 轮
+2. 重复调用检测：同一工具+相同参数计数 >=2 时回灌警告，让模型自我纠偏
+3. 工具名白名单 + 执行 try/except + 单次墙钟超时
+4. 失败降级：连续失败超阈值或预算耗尽 → 改用无工具 LLM 兜底回答
+"""
+import asyncio
+import json
 from typing import List, Dict
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import StrOutputParser
-from langchain_core.messages import BaseMessage,SystemMessage
+from langchain_core.messages import BaseMessage, SystemMessage, ToolMessage, AIMessage
 
 from app.llm.model_client import get_llm
-from app.llm.prompts import QA_SYSTEM_PROMPT, QA_USER_PROMPT
+from app.llm.prompts import QA_SYSTEM_PROMPT
+from app.agents.tools import search_legal_cases, get_last_cases, reset_last_cases
+
 
 class QAAgent:
-    """法律问答 Agent：利用大语言模型（LLM）结合检索到的相关法律案例，生成针对用户问题的专业回答。"""
+    """法律问答 Agent：LLM 在 ReAct 循环中自主调用检索工具，生成带引用的专业回答。"""
+
+    # ---- 预算与护栏参数（可按需从 settings 读取覆盖）----
+    MAX_TOOL_STEPS = 8       # 硬上限：单次回答最多执行几轮工具（成本天花板）
+    MAX_TOOL_FAILURES = 3    # 连续失败阈值：达到即放弃工具、降级回答
+    TOOL_TIMEOUT = 120       # 单次工具调用的墙钟超时（秒）
+
     def __init__(self):
         self.llm = get_llm()
+        # 绑定工具后，模型能"看到"工具并自主决定是否调用
+        self.llm_with_tools = self.llm.bind_tools([search_legal_cases])
+        self.tools_map = {"search_legal_cases": search_legal_cases}
 
-    def build_messages(self, cases: List[Dict], messages: List[BaseMessage]) -> List[BaseMessage]:
-        """组装 LLM 输入消息：system（人设 + 案例上下文）+ 对话历史（含当前问题）。
+    def build_messages(self, messages: List[BaseMessage]) -> List[BaseMessage]:
+        """组装 LLM 输入：system（人设）+ 最近 10 条对话历史。"""
+        recent_messages = list(messages)[-10:]
+        return [SystemMessage(content=QA_SYSTEM_PROMPT)] + recent_messages
 
-        案例作为当轮 system 注入，绝不进入长期累积的 messages。
+    async def stream_answer(self, messages: List[BaseMessage] = None):
         """
-        system_content = (
-            QA_SYSTEM_PROMPT
-            + "\n\n## 相关案例\n"
-            + self._format_cases(cases)
-        )
-        return [SystemMessage(content=system_content)] + list(messages)
-    
-    async def answer(self,cases:List[Dict],messages:List[BaseMessage]=None) ->List[BaseMessage]:
-        
-        response = await self.llm.ainvoke(self.build_messages(cases,messages))
-    
-        sources = self._extract_sources(cases)
-        
-        return {"answer":response,"sources":sources}
-    
-    async def stream_answer(self,cases:List[Dict],messages:List[BaseMessage]=None):
-        async for chunk in self.llm.astream(self.build_messages(cases,messages)):
-            yield chunk
-    
-    def _format_cases(self,cases:List[Dict]) ->str:
+        ReAct 循环 + 流式输出：
+        - 每一轮 astream 逐 token 输出，同时累积完整 AIMessage
+        - 流结束检查 tool_calls：
+            有 → 进护栏（预算/重复检测/校验/容错）后执行工具，回传结果再进下一轮
+            无 → 这是最终回答，流式已输出完毕，结束
+        - 预算耗尽或连续失败 → 降级为无工具 LLM 兜底回答
         """
-        将检索到的案例列表格式化为字符串，便于注入到提示模板中。
+        reset_last_cases()  # 清空上一轮检索缓存，避免 sources 串到本轮
+        current_messages = list(messages) if messages else []
+        seen_calls = {}     # 重复调用检测：{(tool_name, 规范化args): 次数}
+        failures = 0        # 连续工具失败计数
+        final_text = ""
 
-        参数:
-            cases (List[Dict]): 案例字典列表，每个字典应包含 title、case_number、court、summary、laws 等字段。
+        for _ in range(self.MAX_TOOL_STEPS):
+            full_response = None
 
-        返回:
-            str: 格式化后的案例文本；若无案例，则返回“暂无相关案例参考。”
-        """
-        if not cases:
-            return "暂无相关案例参考。"
-        formatted = []
-        for i, case in enumerate(cases, 1):
-            formatted.append(
-                f"【案例{i}】\n"
-                f"标题：{case.get('title', '未知')}\n"
-                f"案号：{case.get('case_number', '未知')}\n"
-                f"法院：{case.get('court', '未知')}\n"
-                f"裁判要旨：{case.get('summary', '未知')}\n"
-                f"相关法条：{case.get('laws', '未知')}\n"
-            )
-        return "\n".join(formatted)
-    
-    def _format_history(self, context: List[Dict]) -> str:
-        """
-        将对话历史格式化为字符串，仅保留最近5条消息。
+            # ① 流式调用：逐 token 推送，同时累积完整 response 供后续检查
+            async for chunk in self.llm_with_tools.astream(
+                self.build_messages(current_messages)
+            ):
+                if full_response is None:
+                    full_response = chunk
+                else:
+                    full_response += chunk
+                if chunk.content:
+                    final_text += chunk.content
+                    yield AIMessage(content=chunk.content)
 
-        参数:
-            context (List[Dict]): 对话历史，每条消息包含 role（"user" 或 "assistant"）和 content。
+            # ② 模型自主决策：没有工具调用 → 这就是最终回答
+            if not (full_response and full_response.tool_calls):
+                break           #跳出for _ range循环--表示不调用工具，已经有答案了
 
-        返回:
-            str: 格式化后的对话历史字符串，如：
-                用户：你好
-                助手：您好，请问有什么法律问题？
-        """      
-        if not context:
-            return ""
-        formatted = []
-        # 仅保留最近5条对话
-        for msg in context[-5:]:
-            role = "用户" if msg.get("role") == "user" else "助手"
-            formatted.append(f"{role}：{msg.get('content', '')}")
-        return "\n".join(formatted)
+            #-------- ③ 进入护栏：把本次 AI 的工具调用请求加入历史-------
+            current_messages.append(full_response)
+            final_text = ""   # 本轮文本只是"工具调用前的话"，不是最终回答
+            degraded = False  # 是否触发降级
+
+            for tool_call in full_response.tool_calls:
+                tool_name = tool_call.get("name")
+                tool_args = tool_call.get("args") or {}
+                tool_call_id = tool_call.get("id")
+
+                # 护栏 1：重复调用检测 —— 同一工具+相同参数 >=2 次，回灌警告
+                #将（tool名字，参数）这个元组作为键，次数作为值
+                sig = (tool_name, json.dumps(tool_args, sort_keys=True, ensure_ascii=False))
+                seen_calls[sig] = seen_calls.get(sig, 0) + 1
+                if seen_calls[sig] >= 2:
+                    current_messages.append(SystemMessage(
+                        content="你已用相同参数调用过该工具且结果未变，"
+                                "请停止重复调用，基于已有信息继续作答。"
+                    ))
+
+                # 护栏 2：工具名白名单
+                if tool_name not in self.tools_map:
+                    current_messages.append(ToolMessage(
+                        content=f"[错误] 未知工具: {tool_name}，请修正后重试。",
+                        tool_call_id=tool_call_id,
+                    ))
+                    continue
+
+                # 护栏 3：执行工具（try/except + 单次超时）
+                try:
+                    tool_result = await asyncio.wait_for(
+                        self.tools_map[tool_name].ainvoke(tool_args),
+                        timeout=self.TOOL_TIMEOUT,
+                    )
+                except asyncio.TimeoutError:
+                    failures += 1
+                    tool_result = f"[错误] 工具调用超时（>{self.TOOL_TIMEOUT}s）。"
+                except Exception as e:
+                    failures += 1
+                    tool_result = f"[错误] 工具调用失败: {e}。"
+
+                # 把结果（或错误）回传给 LLM，让它基于此继续
+                current_messages.append(ToolMessage(
+                    content=str(tool_result),
+                    tool_call_id=tool_call_id,
+                ))
+
+                # 连续失败超阈值 → 放弃工具，走降级
+                if failures >= self.MAX_TOOL_FAILURES:
+                    degraded = True
+                    break
+
+            if degraded:
+                break  # 跳出外层工具循环，进入降级兜底
+
+        # ④ 降级兜底：预算耗尽 / 连续失败 / 一直没产出最终文本
+        if not final_text:
+            # 优先：用无工具 LLM 基于已有上下文重新生成一个干净回答
+            fallback_messages = self.build_messages(current_messages)
+            async for chunk in self.llm.astream(fallback_messages):
+                content = chunk.content or ""
+                if content:
+                    final_text += content
+                    yield AIMessage(content=content)
+            # 最后兜底：退化到最近一条 AI 消息（仍无输出时）
+            if not final_text:
+                for m in reversed(current_messages):
+                    if isinstance(m, AIMessage) and m.content:
+                        final_text = m.content
+                        yield AIMessage(content=final_text)
+                        break
+
+    def current_sources(self) -> List[Dict]:
+        """读取最近一次工具检索到的案例，提取引用来源。"""
+        return self._extract_sources(get_last_cases())
 
     def _extract_sources(self, cases: List[Dict]) -> List[Dict]:
-        """
-        从案例列表中提取前3个作为回答的引用来源。
-
-        参数:
-            cases (List[Dict]): 案例列表。
-
-        返回:
-            List[Dict]: 包含 title、case_number、court、date 的来源列表（最多3个）。
-        """
+        """从案例列表中提取前 3 个作为引用来源。"""
         sources = []
-        for case in cases[:3]:  # 最多取前3个案例作为引用
+        for case in cases[:3]:
+            if not (case.get("title") or case.get("case_number")):
+                continue
             sources.append({
                 "title": case.get("title"),
                 "case_number": case.get("case_number"),
                 "court": case.get("court"),
-                "date": case.get("judgment_date"),  # 判决日期
+                "date": case.get("judgment_date") or "",
             })
         return sources

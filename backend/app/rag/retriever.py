@@ -52,13 +52,14 @@ class HybridRetriever:
         # 向量检索
         vector_docs = await self.vector_retriever.ainvoke(
             query,
-            config={'filters': filters},
+            filter=filters,      # 单数 filter，直接进 similarity_search
+            k=top_k,             #  top_k 用上
         )
 
         # BM25检索
         bm25_docs = []
         if self.bm25_retriever:
-            bm25_docs = self.bm25_retriever.invoke(query)
+            bm25_docs = await self.bm25_retriever.ainvoke(query)
 
         # 合并去重
         merged = self._merge_results(vector_docs, bm25_docs, top_k)
