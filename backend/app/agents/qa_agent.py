@@ -31,12 +31,19 @@ class QAAgent:
         self.llm_with_tools = self.llm.bind_tools([search_legal_cases])
         self.tools_map = {"search_legal_cases": search_legal_cases}
 
-    def build_messages(self, messages: List[BaseMessage]) -> List[BaseMessage]:
-        """组装 LLM 输入：system（人设）+ 最近 10 条对话历史。"""
+    def build_messages(self, messages: List[BaseMessage], feedback: str = None) -> List[BaseMessage]:
+        """组装 LLM 输入：system（人设 + 质检反馈）+ 最近 10 条对话历史。"""
+        system_content = QA_SYSTEM_PROMPT
+        if feedback:
+            system_content += (
+                "\n\n## 上一轮质检反馈\n"
+                "你上一次的回答未通过质量检查，请务必据此改进后重新回答：\n"
+                f"{feedback}"
+            )
         recent_messages = list(messages)[-10:]
-        return [SystemMessage(content=QA_SYSTEM_PROMPT)] + recent_messages
+        return [SystemMessage(content=system_content)] + recent_messages
 
-    async def stream_answer(self, messages: List[BaseMessage] = None):
+    async def stream_answer(self, messages: List[BaseMessage] = None, feedback: str = None):
         """
         ReAct 循环 + 流式输出：
         - 每一轮 astream 逐 token 输出，同时累积完整 AIMessage
@@ -56,7 +63,7 @@ class QAAgent:
 
             # ① 流式调用：逐 token 推送，同时累积完整 response 供后续检查
             async for chunk in self.llm_with_tools.astream(
-                self.build_messages(current_messages)
+                self.build_messages(current_messages, feedback)
             ):
                 if full_response is None:
                     full_response = chunk
@@ -128,7 +135,7 @@ class QAAgent:
         # ④ 降级兜底：预算耗尽 / 连续失败 / 一直没产出最终文本
         if not final_text:
             # 优先：用无工具 LLM 基于已有上下文重新生成一个干净回答
-            fallback_messages = self.build_messages(current_messages)
+            fallback_messages = self.build_messages(current_messages, feedback)
             async for chunk in self.llm.astream(fallback_messages):
                 content = chunk.content or ""
                 if content:

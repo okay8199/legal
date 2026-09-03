@@ -24,15 +24,15 @@ class DocumentAgent:
         self.llm = get_llm()
 
 
-    def _build_chain(self,document_type:str,params:dict,query:str,references:Dict):
+    def _build_chain(self,document_type:str,params:dict,query:str,references:Dict,feedback:str=None):
         template_key=self.DOCUMENT_TYPES.get(document_type,'civil_complaint')
         template=DOCUMENT_TEMPLATES.get(template_key,'')
-         
+
         prompt=ChatPromptTemplate.from_messages([
                      ('system','你是一位专业的法律文书撰写专家，请根据用户需求和法律规范生成专业的法律文书'),
-                     ('human',self.build_user_prompt(document_type,params,query,references,template))
+                     ('human',self.build_user_prompt(document_type,params,query,references,template,feedback))
                  ])
-        chain =prompt | self.llm 
+        chain =prompt | self.llm
         return chain
 
          
@@ -43,7 +43,8 @@ class DocumentAgent:
             document_type:str,
             params:Dict,
             query:str,
-            references:List[Dict]=None
+            references:List[Dict]=None,
+            feedback:str=None
     )->Dict:
         '''
         生成法律文档
@@ -52,12 +53,13 @@ class DocumentAgent:
             params (Dict): 文档参数
             query (str): 查询文本
             references (List[Dict], optional): 参考文档列表。默认为None
-        返回    
+            feedback (str, optional): 质检反馈，用于重新生成时改进
+        返回
             生成的文书内容
-    
+
         '''
 
-        chain =self._build_chain(document_type,params,query,references) | StrOutputParser()
+        chain =self._build_chain(document_type,params,query,references,feedback) | StrOutputParser()
 
         content=await chain.ainvoke()
 
@@ -73,7 +75,8 @@ class DocumentAgent:
                 document_type:str,
                 params:Dict,
                 query:str,
-                references:List[Dict]=None
+                references:List[Dict]=None,
+                feedback:str=None
     ):
             '''
             生成法律文档
@@ -82,18 +85,19 @@ class DocumentAgent:
                 params (Dict): 文档参数
                 query (str): 查询文本
                 references (List[Dict], optional): 参考文档列表。默认为None
-            返回    
+                feedback (str, optional): 质检反馈，用于重新生成时改进
+            返回
                 生成的文书内容
-        
+
             '''
             '''---------流式输出------------'''
-            chain =self._build_chain(document_type,params,query,references)
+            chain =self._build_chain(document_type,params,query,references,feedback)
             async for chunk in chain.astream({}):
                 yield chunk
 
     def build_user_prompt(self,document_type:str,params:Dict,
                           query:str,references:List[Dict],
-                          template:str):
+                          template:str,feedback:str=None):
         '''----------生成用户提示词-------------'''
         prompt_parts=[
             f'帮我生成一份{document_type},',
@@ -105,6 +109,9 @@ class DocumentAgent:
 
         if references:
             prompt_parts.append(f'\n参考案例：{self._format_references(references)}')
+        if feedback:
+            # 质检反馈：重新生成时据此改进
+            prompt_parts.append(f'\n## 上一轮质检反馈\n上次生成的文书未通过质量检查，请据此改进：\n{feedback}')
         if template:
             # 有模板骨架：严格照此结构填空，保证格式齐整
             prompt_parts.append(f"\n请严格按照以下格式模板生成，将参数与需求填入对应位置，保持结构完整：\n{template.strip()}")

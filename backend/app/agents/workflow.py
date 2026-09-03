@@ -11,6 +11,7 @@ from app.agents.intent_agent import IntentAgent
 from app.agents.qa_agent import QAAgent
 from app.agents.document_agent import DocumentAgent
 from app.agents.retriever_agent import RetrievalAgent
+from app.agents.reflection_agent import ReflectionAgent
 from app.llm.checkpointer import get_checkpointer
 
 
@@ -25,19 +26,26 @@ class AgentState(TypedDict):
     response: str                 # 最终响应
     sources: list                 # 来源引用
     messages: Annotated[list[BaseMessage],add_messages]                # 对话历史
+    reflection_passed: bool       # 本轮质检是否通过
+    reflection_feedback: str      # 质检失败时的改进意见
+    reflection_count: int         # 已重新生成次数
 
 class LegalMindWorkflow:
     """法律咨询 Agent 工作流"""
+
+    # 质检不合格时最多重新生成次数，超过则接受当前答案，防止死循环
+    MAX_REFLECTION_RETRIES = 2
 
     def __init__(self):
         self.intent_agent = IntentAgent()
         self.qa_agent = QAAgent()
         self.document_agent = DocumentAgent()
+        self.reflection_agent = ReflectionAgent()
         self.retrieval_agent = None  # 延迟初始化：RetrievalAgent.create() 是异步工厂
         # self.checkpointer = MemorySaver()
         self._graph=None
     
-    def _build_graph(self) -> StateGraph:
+    def _build_graph(self, checkpointer=None) -> StateGraph:
         workflow = StateGraph(AgentState)
 
         # 添加节点
@@ -45,6 +53,7 @@ class LegalMindWorkflow:
         workflow.add_node("case_retrieval", self._retrieval_node)
         workflow.add_node("qa_generation", self._qa_node)
         workflow.add_node("document_generation", self._document_node)
+        workflow.add_node("reflection", self._reflection_node)
         workflow.add_node("final_output", self._output_node)
 
         # 设置入口
@@ -60,16 +69,23 @@ class LegalMindWorkflow:
             "qa":"qa_generation",
             "search":"final_output",
         })
-        workflow.add_edge("qa_generation","final_output")
-        workflow.add_edge("document_generation","final_output")
+        # 生成后进入质检（反思）节点，质检不合格则回生成节点重试
+        workflow.add_edge("qa_generation","reflection")
+        workflow.add_edge("document_generation","reflection")
+        workflow.add_conditional_edges("reflection",self._route_after_reflection,{
+            "qa":"qa_generation",
+            "document":"document_generation",
+            "output":"final_output",
+        })
         workflow.add_edge("final_output",END)
 
         # return workflow.compile(checkpointer=self.checkpointer)
-        return workflow.compile(checkpointer=get_checkpointer())
+        return workflow.compile(checkpointer=checkpointer or get_checkpointer())
 
     async def _intent_node(self,state:AgentState) ->dict:
         intent = await self.intent_agent.recognize(state.get("query"))
-        return {"intent":intent}
+        # 每轮重置质检状态，避免 checkpoint 跨轮残留上一轮的反馈/计数
+        return {"intent":intent, "reflection_feedback":"", "reflection_count":0}
     
     async def _retrieval_node(self,state:AgentState) ->dict:
         if self.retrieval_agent is None:
@@ -80,57 +96,82 @@ class LegalMindWorkflow:
     async def _qa_node(self, state: AgentState) -> dict:
         """
         ReAct 模式问答：不再从外部传入 cases，
-        由 QAAgent 内部自主决定是否调用检索工具
+        由 QAAgent 内部自主决定是否调用检索工具。
+        缓冲生成结果（不推送），交给 reflection 节点质检。
         """
         messages = state['messages']
-        writer = get_stream_writer()
+        feedback = state.get('reflection_feedback') or None
 
         full_text = ''
-        async for chunk in self.qa_agent.stream_answer(messages):
-            content = chunk.content or ''
-            full_text += content
-            writer({'content': content})  # 逐 token 写流
+        async for chunk in self.qa_agent.stream_answer(messages, feedback=feedback):
+            full_text += chunk.content or ''
 
         return {
             "response": full_text,
-            "messages": [AIMessage(content=full_text)],
             "sources": self.qa_agent.current_sources(),
         }
 
     
     async def _document_node(self, state: AgentState) -> dict:
-        writer = get_stream_writer()
         document_type = state.get("document_type", "起诉状")
         params = state.get("document_params", {})
         query = state["query"]
         references = None  # 文书生成暂未接入检索参考，留空
+        feedback = state.get('reflection_feedback') or None
 
         full_text = ""
         async for chunk in self.document_agent.astream_generate(
             document_type=document_type,
             params=params,
             query=query,
-            references=references
+            references=references,
+            feedback=feedback,
         ):
-            content = chunk.content or ""
-            full_text += content
-            writer({"content": content})  # 逐 token 写流，供 stream_mode="custom" 消费
+            full_text += chunk.content or ""
         return {
             "response": full_text,
             "sources": [],
-            "messages": [AIMessage(content=full_text)],
+        }
+
+    async def _reflection_node(self, state: AgentState) -> dict:
+        """质检（反思）节点：检查生成结果，决定通过 / 回生成节点重试"""
+        verdict = await self.reflection_agent.check(
+            query=state.get("query", ""),
+            intent=state.get("intent", "qa"),
+            response=state.get("response", ""),
+        )
+        if verdict.startswith("PASS"):
+            return {"reflection_passed": True, "reflection_feedback": ""}
+
+        # count = 已重新生成的次数；达到上限则接受当前答案，避免死循环
+        count = state.get("reflection_count", 0)
+        if count >= self.MAX_REFLECTION_RETRIES:
+            return {"reflection_passed": True, "reflection_feedback": ""}
+        return {
+            "reflection_passed": False,
+            "reflection_feedback": verdict,
+            "reflection_count": count + 1,
         }
 
     async def _output_node(self,state:AgentState) ->dict:
+        writer = get_stream_writer()
 
         if state.get("intent") == "search" and not state.get("response"):
             cases = state.get("retrieved_cases", [])
             text = json.dumps(cases, ensure_ascii=False, indent=2)
+            writer({"content": text})  # 一次性输出检索结果
             return {
                 "messages": [AIMessage(content=text)],
                 "response": text,
                 "sources": self.qa_agent._extract_sources(cases),
             }
+
+        response = state.get("response", "")
+        if response:
+            # 质检通过后，逐字推流（恢复打字机效果），而非一次性整段输出
+            for char in response:
+                writer({"content": char})
+            return {"messages": [AIMessage(content=response)]}
         return {}
 
     def _router_by_intent(self,state:AgentState) ->str:
@@ -146,6 +187,12 @@ class LegalMindWorkflow:
             return "search"
         else:
             return "qa"
+
+    def _route_after_reflection(self,state:AgentState) ->str:
+        """质检通过 → 输出；未通过 → 按意图回到对应生成节点重试"""
+        if state.get("reflection_passed"):
+            return "output"
+        return state.get("intent", "qa")  # qa / document
     
     def get_graph(self):
         """懒加载编译图。首次调用时编译并缓存。"""
