@@ -44,7 +44,7 @@ class Settings(BaseSettings):
 
     # RAG配置
     RAG_TOP_K: int = 5                      # 检索时返回的文档数量（Top-K）
-    RAG_SCORE_THRESHOLD: float = 0.7        # 相似度阈值，低于此分数的文档将被过滤
+    RAG_SCORE_THRESHOLD: float = 0.45       # 向量检索相关性阈值：Chroma 余弦距离 < 阈值才保留（距离越小越相关，>= 阈值视为无关丢弃）
     RERANK_ENABLED: bool = True             # 是否启用重排序（对检索结果再次排序优化）
 
     

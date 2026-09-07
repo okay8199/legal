@@ -94,16 +94,24 @@ async def stream_message(request: ChatRequest, user=Depends(get_current_user)):
     async def generate():
         full_text = ""  # 用于累积完整回复内容，最后写入数据库
 
+        # 0. 先下发会话 ID：前端据此把后续多轮消息关联到同一会话、刷新侧边栏
+        yield f"data: {json.dumps({'session_id': session_id}, ensure_ascii=False)}\n\n"
+
         try:
             # 6. 调用 LangGraph workflow 的 astream 方法，异步迭代每个输出块
             #    workflow.astream 会根据 query 和 thread_id 执行图，并逐步返回结果
             async for chunk in workflow.astream(query=query, thread_id=session_id):
-                # stream_mode="custom" 只产出 QA 节点的逐 token（dict: {'content': ...}）
-                content = chunk.get('content') if isinstance(chunk, dict) else None
+                # stream_mode="custom" 产出逐 token（{'content': ...}）或重置信号（{'reset': True}）
+                if not isinstance(chunk, dict):
+                    continue
+                content = chunk.get('content')
                 if content:
                     full_text += content           # 累积完整回复
                     # 以 SSE（Server-Sent Events）格式推送数据：data: {...}\n\n
                     yield f"data: {json.dumps({'content': content}, ensure_ascii=False)}\n\n"
+                elif chunk.get('reset'):
+                    # 质检重生成：通知前端清空上一版答案
+                    yield f"data: {json.dumps({'reset': True}, ensure_ascii=False)}\n\n"
 
             # 8. 获取图的最终状态（用于提取来源、兜底回复等）
             graph = workflow.get_graph()
@@ -176,6 +184,7 @@ async def _get_owned_session(session_id:str,user_info:dict)->ChatSession:
 async def get_session_messages(session_id:str,user=Depends(get_current_user),limit:int=10):
     session=await _get_owned_session(session_id,user)
     messages=await ChatMessageRecord.filter(chat_session=session).order_by('-created_at').limit(limit)
+    messages=list(reversed(messages))  # 取最新 limit 条后按时间正序返回，便于前端自上而下展示
     return {
         'messages':[{'role':m.role,'content':m.content} for m in messages]
     }

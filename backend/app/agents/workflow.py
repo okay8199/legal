@@ -97,14 +97,22 @@ class LegalMindWorkflow:
         """
         ReAct 模式问答：不再从外部传入 cases，
         由 QAAgent 内部自主决定是否调用检索工具。
-        缓冲生成结果（不推送），交给 reflection 节点质检。
+        生成过程逐 token 推流；完整内容仍缓冲下来交给 reflection 节点质检。
         """
         messages = state['messages']
         feedback = state.get('reflection_feedback') or None
+        writer = get_stream_writer()
+
+        # 质检不合格重新生成时，先通知前端清空上一版答案，避免两版内容拼接
+        if feedback:
+            writer({"reset": True})
 
         full_text = ''
         async for chunk in self.qa_agent.stream_answer(messages, feedback=feedback):
-            full_text += chunk.content or ''
+            content = chunk.content or ''
+            full_text += content
+            if content:
+                writer({"content": content})
 
         return {
             "response": full_text,
@@ -118,6 +126,10 @@ class LegalMindWorkflow:
         query = state["query"]
         references = None  # 文书生成暂未接入检索参考，留空
         feedback = state.get('reflection_feedback') or None
+        writer = get_stream_writer()
+
+        if feedback:
+            writer({"reset": True})
 
         full_text = ""
         async for chunk in self.document_agent.astream_generate(
@@ -127,7 +139,10 @@ class LegalMindWorkflow:
             references=references,
             feedback=feedback,
         ):
-            full_text += chunk.content or ""
+            content = chunk.content or ""
+            full_text += content
+            if content:
+                writer({"content": content})
         return {
             "response": full_text,
             "sources": [],
@@ -168,9 +183,7 @@ class LegalMindWorkflow:
 
         response = state.get("response", "")
         if response:
-            # 质检通过后，逐字推流（恢复打字机效果），而非一次性整段输出
-            for char in response:
-                writer({"content": char})
+            # 内容已在生成节点（qa/document）逐 token 推流，这里只把最终回答写入对话历史
             return {"messages": [AIMessage(content=response)]}
         return {}
 

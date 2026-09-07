@@ -8,7 +8,7 @@ class CaseService:
     '''---------------------搜索案例服务--------------'''
     async def get_by_id(self,case_id:str)->Optional[Case]:
         '''根据案例id查询案例'''
-        case=await Case.get_or_none(case_id)
+        case=await Case.get_or_none(id=case_id)
         if case:
             return case.to_dict()
 
