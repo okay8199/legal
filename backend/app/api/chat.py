@@ -110,7 +110,9 @@ async def stream_message(request: ChatRequest, user=Depends(get_current_user)):
                     # 以 SSE（Server-Sent Events）格式推送数据：data: {...}\n\n
                     yield f"data: {json.dumps({'content': content}, ensure_ascii=False)}\n\n"
                 elif chunk.get('reset'):
-                    # 质检重生成：通知前端清空上一版答案
+                    # 质检重生成：丢弃已累积的上一版内容（避免废弃稿与终稿拼接入库），
+                    # 并通知前端清空上一版答案
+                    full_text = ""
                     yield f"data: {json.dumps({'reset': True}, ensure_ascii=False)}\n\n"
 
             # 8. 获取图的最终状态（用于提取来源、兜底回复等）

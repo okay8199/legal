@@ -84,8 +84,15 @@ class LegalMindWorkflow:
 
     async def _intent_node(self,state:AgentState) ->dict:
         intent = await self.intent_agent.recognize(state.get("query"))
+        update = {"intent":intent, "reflection_feedback":"", "reflection_count":0}
+        # 文书意图：抽取文书类型与参数写入状态，
+        # 否则 _document_node 永远拿到默认值「起诉状」，与用户要的文书类型不符
+        if intent == "document":
+            info = await self.document_agent.extract_document_info(state.get("query", ""))
+            update["document_type"] = info["document_type"]
+            update["document_params"] = info["params"]
         # 每轮重置质检状态，避免 checkpoint 跨轮残留上一轮的反馈/计数
-        return {"intent":intent, "reflection_feedback":"", "reflection_count":0}
+        return update
     
     async def _retrieval_node(self,state:AgentState) ->dict:
         if self.retrieval_agent is None:
@@ -173,7 +180,14 @@ class LegalMindWorkflow:
 
         if state.get("intent") == "search" and not state.get("response"):
             cases = state.get("retrieved_cases", [])
-            text = json.dumps(cases, ensure_ascii=False, indent=2)
+            # 只保留摘要字段（去掉 content 全文）：
+            # 全文 JSON 直接推给用户会刷屏，整段写进对话历史还会撑爆下一轮的上下文
+            compact = [
+                {k: case.get(k) for k in ("id", "title", "case_number", "court",
+                                          "judgment_date", "summary", "laws", "score")}
+                for case in cases
+            ]
+            text = json.dumps(compact, ensure_ascii=False, indent=2)
             writer({"content": text})  # 一次性输出检索结果
             return {
                 "messages": [AIMessage(content=text)],

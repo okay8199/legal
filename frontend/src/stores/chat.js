@@ -68,6 +68,11 @@ export const useChatStore = defineStore('chat', () => {
 
       for await (const chunk of stream) {
         if (chunk.done) break
+        if (chunk.reset) {
+          // 质检重生成：清空上一版答案，接收重生成后的第二版，避免两版拼接
+          messages.value[aiIdx].content = ''
+          continue
+        }
         if (chunk.content !== undefined) {
           messages.value[aiIdx].content += chunk.content  // 通过数组索引访问 Proxy，确保响应式更新
         }

@@ -1,11 +1,12 @@
 '''法律文书生成
 生成起诉状 答辩状 合同等法律文书
 '''
+import json
 from typing import List, Dict
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from app.llm.model_client import get_llm
-from app.llm.prompts import DOCUMENT_TEMPLATES
+from app.llm.prompts import DOCUMENT_TEMPLATES, DOCUMENT_INFO_PROMPT
 
 
 class DocumentAgent:
@@ -23,14 +24,51 @@ class DocumentAgent:
     def __init__(self):
         self.llm = get_llm()
 
+    async def extract_document_info(self, query: str) -> Dict:
+        '''
+        意图为 document 时，从用户需求中抽取文书类型与参数
+        （由工作流的意图节点调用，写入 state 的 document_type / document_params）
+        '''
+        try:
+            prompt = ChatPromptTemplate.from_template(DOCUMENT_INFO_PROMPT)
+            chain = prompt | self.llm | StrOutputParser()
+            raw = (await chain.ainvoke({'query': query})).strip()
+            # 模型可能用 markdown 代码围栏或说明文字包裹 JSON，只取花括号部分
+            start, end = raw.find('{'), raw.rfind('}')
+            if start != -1 and end > start:
+                raw = raw[start:end + 1]
+            data = json.loads(raw)
+
+            doc_type = data.get('document_type') or ''
+            if doc_type not in self.DOCUMENT_TYPES:
+                # 兼容英文 key（civil_complaint）与「民事答辩状」这类带前缀的写法
+                for zh, en in self.DOCUMENT_TYPES.items():
+                    if doc_type == en or zh in doc_type:
+                        doc_type = zh
+                        break
+                else:
+                    doc_type = '起诉状'
+
+            params = data.get('params')
+            return {'document_type': doc_type,
+                    'params': params if isinstance(params, dict) else {}}
+        except Exception:
+            # 抽取失败时回落默认值，行为与旧版一致（_document_node 的默认参数）
+            return {'document_type': '起诉状', 'params': {}}
+
 
     def _build_chain(self,document_type:str,params:dict,query:str,references:Dict,feedback:str=None):
         template_key=self.DOCUMENT_TYPES.get(document_type,'civil_complaint')
         template=DOCUMENT_TEMPLATES.get(template_key,'')
 
+        # 用户输入里的 {xx} 会被 ChatPromptTemplate 当成模板变量，
+        # 先转义成 {{xx}}，格式化后原样还原为 {xx}
+        user_prompt=self.build_user_prompt(document_type,params,query,references,template,feedback)
+        user_prompt=user_prompt.replace('{','{{').replace('}','}}')
+
         prompt=ChatPromptTemplate.from_messages([
                      ('system','你是一位专业的法律文书撰写专家，请根据用户需求和法律规范生成专业的法律文书'),
-                     ('human',self.build_user_prompt(document_type,params,query,references,template,feedback))
+                     ('human',user_prompt)
                  ])
         chain =prompt | self.llm
         return chain
@@ -61,7 +99,7 @@ class DocumentAgent:
 
         chain =self._build_chain(document_type,params,query,references,feedback) | StrOutputParser()
 
-        content=await chain.ainvoke()
+        content=await chain.ainvoke({})
 
         return {
             'content':content,
