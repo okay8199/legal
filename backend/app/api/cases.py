@@ -11,17 +11,17 @@ router = APIRouter()
 
 class CaseDetail(BaseModel):
     """
-    案例详情
+    案例详情（除 id/title 外，数据库字段均可空，模型必须与之对齐，否则空值直接 500）
     """
-    id: str                         # 案例唯一标识
-    title: str                      # 案例标题
-    case_number: str                # 案号
-    court: str                      # 审理法院
-    judgment_date: str              # 裁判日期
-    case_type: str                  # 案件类型（民事/劳动争议等）
-    summary: str                    # 裁判要旨/案情摘要
-    content: Optional[str] = None   # 裁判文书全文（仅详情接口返回）
-    laws: List[str] = []            # 引用的法条列表
+    id: str                                 # 案例唯一标识
+    title: str                              # 案例标题
+    case_number: Optional[str] = None       # 案号
+    court: Optional[str] = None             # 审理法院
+    judgment_date: Optional[str] = None     # 裁判日期
+    case_type: Optional[str] = None         # 案件类型（民事/劳动争议等）
+    summary: Optional[str] = None           # 裁判要旨/案情摘要
+    content: Optional[str] = None           # 裁判文书全文（仅详情接口返回）
+    laws: Optional[List[str]] = None        # 引用的法条列表
 
 '''-------------查询所有案例------------------'''
 @router.get('/search')

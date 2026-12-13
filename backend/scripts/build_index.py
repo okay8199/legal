@@ -26,6 +26,7 @@ async def build_index():
 
     # 构建 LangChain Document 列表
     documents = []
+    doc_ids = []
     for case in cases:
         doc = Document(
             page_content=f"{case.title}\n{case.summary or ''}\n{case.content or ''}",
@@ -41,11 +42,13 @@ async def build_index():
             },
         )
         documents.append(doc)
+        # 用案例主键作为向量库文档 id：重复执行脚本时按同 id 覆盖（upsert），不会重复入库
+        doc_ids.append(str(case.id))
 
     # 写入向量库
     from app.rag.vector_store import VectorStoreManager
     manager = await VectorStoreManager.create()
-    ids = manager.add_documents(documents)
+    ids = manager.add_documents(documents, ids=doc_ids)
     print(f"已导入 {len(ids)} 条案例到向量库")
 
     await Tortoise.close_connections()

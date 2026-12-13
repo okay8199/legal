@@ -162,10 +162,10 @@ async def list_session(user=Depends(get_current_user)):
     sessions=await ChatSession.filter(user=user_obj).order_by('-created_at').limit(50)
     result=[]
     for s in sessions:
-        last_msg=await ChatMessageRecord.filter(chat_session=s,role='user').order_by('-created_at').first()
+        first_msg=await ChatMessageRecord.filter(chat_session=s,role='user').order_by('created_at').first()
         result.append({
             'session_id':s.session_id,
-            'title':last_msg.content[:30] if last_msg else '新对话',
+            'title':first_msg.content[:30] if first_msg else '新对话',
             'created_at':s.created_at.isoformat() if s.created_at else None}
         )
     return {'sessions':result}

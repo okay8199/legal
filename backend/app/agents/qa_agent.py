@@ -52,7 +52,10 @@ class QAAgent:
             无 → 这是最终回答，流式已输出完毕，结束
         - 预算耗尽或连续失败 → 降级为无工具 LLM 兜底回答
         """
-        reset_last_cases()  # 清空上一轮检索缓存，避免 sources 串到本轮
+        if not feedback:
+            # 仅首轮清空检索缓存；质检重生成轮（feedback 非空）保留上一轮结果，
+            # 否则重生成若未再调工具，sources 会变成空列表
+            reset_last_cases()
         current_messages = list(messages) if messages else []
         seen_calls = {}     # 重复调用检测：{(tool_name, 规范化args): 次数}
         failures = 0        # 连续工具失败计数
@@ -111,6 +114,7 @@ class QAAgent:
                         self.tools_map[tool_name].ainvoke(tool_args),
                         timeout=self.TOOL_TIMEOUT,
                     )
+                    failures = 0  # 成功即清零：这里维护的是「连续失败」计数
                 except asyncio.TimeoutError:
                     failures += 1
                     tool_result = f"[错误] 工具调用超时（>{self.TOOL_TIMEOUT}s）。"

@@ -2,8 +2,13 @@
 应用配置管理
 """
 import os
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
 from typing import List
+
+# backend 目录（config.py 位于 backend/app/ 下），相对路径一律以此为基准解析，
+# 避免「相对启动目录」导致同一份代码在不同 cwd 下连到不同的向量库
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 
@@ -40,12 +45,22 @@ class Settings(BaseSettings):
 
     # 向量库配置
     VECTOR_STORE:str ='chroma'
-    VECTOR_STORE_PATH :str= './data/chroma'
+    VECTOR_STORE_PATH :str= './data/chroma'   # 相对路径会锚定到 backend 目录（见下方 model_validator）
 
     # RAG配置
     RAG_TOP_K: int = 5                      # 检索时返回的文档数量（Top-K）
-    RAG_SCORE_THRESHOLD: float = 0.45       # 向量检索相关性阈值：Chroma 余弦距离 < 阈值才保留（距离越小越相关，>= 阈值视为无关丢弃）
+    # 向量检索相关性阈值：Chroma 余弦距离（= 1 - 余弦相似度，范围 [0, 2]）< 阈值才保留，
+    # >= 阈值视为无关丢弃。前提是集合空间为 cosine（vector_store.py 已显式指定）。
+    # 0.3 为种子数据小样本实测的起点（相关案例 <= 0.18，跨主题 0.22~0.30，无关 >= 0.33），接真实语料后需重调。
+    RAG_SCORE_THRESHOLD: float = 0.3
     RERANK_ENABLED: bool = True             # 是否启用重排序（对检索结果再次排序优化）
+
+    @model_validator(mode="after")
+    def _anchor_relative_paths(self):
+        '''把相对路径锚定到 backend 目录，使其不随启动目录变化'''
+        if not os.path.isabs(self.VECTOR_STORE_PATH):
+            self.VECTOR_STORE_PATH = os.path.normpath(os.path.join(BACKEND_DIR, self.VECTOR_STORE_PATH))
+        return self
 
     
     class Config:

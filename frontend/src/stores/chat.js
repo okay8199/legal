@@ -89,11 +89,17 @@ export const useChatStore = defineStore('chat', () => {
       }
     } catch (e) {
       if (e.name !== 'AbortError') {
-        aiMsg.content = '抱歉，消息发送失败，请重试。'
+        // 必须通过数组索引写回才能触发响应式更新（aiMsg 是 push 前的原始对象）
+        messages.value[aiIdx].content = '抱歉，消息发送失败，请重试。'
       }
     } finally {
       isStreaming.value = false
       abortController.value = null
+      // 流结束后再刷新一次会话列表：首轮消息此刻才入库，
+      // 侧边栏的「新对话」标题由此换成真实的会话标题
+      if (currentSessionId.value) {
+        await loadSessions()
+      }
     }
 
     return currentSessionId.value

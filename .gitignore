@@ -23,6 +23,8 @@ backend/models/
 # === Vector database data (generated) ===
 data/chroma/
 backend/data/chroma/
+# l2 -> cosine 迁移前的旧向量库备份
+chroma-l2-backup/
 
 # === Claude Code local settings ===
 .claude/settings.local.json

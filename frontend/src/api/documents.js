@@ -1,4 +1,4 @@
-import client from './client'
+import client, { handleUnauthorized } from './client'
 
 export async function getTemplates() {
   const { data } = await client.get('/documents/templates')
@@ -22,7 +22,13 @@ export function streamGenerateDocument(documentType, query, params, useReference
       signal: controller.signal,
     })
 
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    if (!response.ok) {
+      // 流式接口走裸 fetch，不经过 axios 拦截器，401 要在这里自己处理
+      if (response.status === 401) {
+        handleUnauthorized()
+      }
+      throw new Error(`HTTP ${response.status}`)
+    }
 
     const reader = response.body.getReader()
     const decoder = new TextDecoder()

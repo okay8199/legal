@@ -1,32 +1,38 @@
 """
 Agent 工具定义：把案例检索封装成 LLM 可调用的工具
 """
-from typing import List, Dict
+from contextvars import ContextVar
+from typing import List, Dict, Optional
 from langchain_core.tools import tool
-from app.agents.retriever_agent import RetrievalAgent
+from app.agents.retriever_agent import get_retrieval_agent
 
-_retrieval_agent = None
-# 最近一次检索到的原始案例，供 QA Agent 提取引用来源（sources）
-_last_cases: List[Dict] = []
-
-
-async def _get_retrieval_agent():
-    """延迟初始化检索 Agent（因为是异步工厂）"""
-    global _retrieval_agent
-    if _retrieval_agent is None:
-        _retrieval_agent = await RetrievalAgent.create()
-    return _retrieval_agent
+# 最近一次检索到的原始案例，供 QA Agent 提取引用来源（sources）。
+#
+# 两层设计，缺一不可：
+# 1. ContextVar（而非模块级全局变量）：每个请求是独立的 asyncio 任务，各持有独立副本，
+#    并发请求互不可见，A 请求的 reset/写入不会清掉或覆盖 B 请求正在用的结果。
+# 2. 存「可变列表」而非直接存结果：langchain 执行工具时会 create_task 开子任务
+#    （见 langchain_core/tools/base.py arun → coro_with_context），子任务里对
+#    ContextVar 的 set 不会传播回父任务；但子任务拿到的列表是同一个对象，
+#    原地修改对父任务可见。所以请求方 reset 时 set 一个新列表，工具往里原地写。
+_cases_holder: ContextVar[Optional[List[Dict]]] = ContextVar("cases_holder", default=None)
 
 
 def reset_last_cases():
-    """清空检索缓存，避免上一轮的案例串到本轮"""
-    global _last_cases
-    _last_cases = []
+    """清空当前请求的检索缓存，避免上一轮的案例串到本轮"""
+    _cases_holder.set([])
+
+
+def _record_cases(cases: List[Dict]) -> None:
+    """工具侧写入：原地更新当前请求的 holder，保证跨子任务可见"""
+    holder = _cases_holder.get()
+    if holder is not None:
+        holder[:] = cases
 
 
 def get_last_cases() -> List[Dict]:
-    """返回最近一次检索到的原始案例"""
-    return _last_cases
+    """返回当前请求最近一次检索到的原始案例"""
+    return list(_cases_holder.get() or [])
 
 
 # 用 @tool 装饰器把函数变成 LLM 可调用的工具
@@ -44,10 +50,9 @@ async def search_legal_cases(query: str) -> str:
     Returns:
         相关案例的文本，包含标题、案号、法院、裁判要旨和引用法条
     """
-    global _last_cases
-    agent = await _get_retrieval_agent()
+    agent = await get_retrieval_agent()
     cases = await agent.retrieve(query=query, top_k=3)
-    _last_cases = cases  # 记录本轮检索结果，供 QA 提取 sources
+    _record_cases(cases)  # 记录本轮检索结果，供 QA 提取 sources
 
     if not cases:
         return "未找到相关案例。"

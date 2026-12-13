@@ -1,4 +1,4 @@
-import client from './client'
+import client, { handleUnauthorized } from './client'
 
 export async function getSessions() {
   const { data } = await client.get('/chat/sessions')
@@ -35,6 +35,10 @@ export function streamSendMessage(message, sessionId) {
     })
 
     if (!response.ok) {
+      // 流式接口走裸 fetch，不经过 axios 拦截器，401 要在这里自己处理
+      if (response.status === 401) {
+        handleUnauthorized()
+      }
       throw new Error(`HTTP ${response.status}`)
     }
 

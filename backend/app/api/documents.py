@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from typing import Dict, Optional, List
 
 from app.agents.document_agent import DocumentAgent
-from app.agents.retriever_agent import RetrievalAgent
+from app.agents.retriever_agent import get_retrieval_agent
 from app.dependencies import get_current_user
 
 logger = logging.getLogger(__name__)
@@ -32,7 +32,7 @@ class DocumentGenerateResponse(BaseModel):
 @router.post('/generate',response_model=DocumentGenerateResponse)
 async def generate(request:DocumentGenerateRequest,user=Depends(get_current_user)):
     agent=DocumentAgent()
-    retrieval_agent=await RetrievalAgent.create()
+    retrieval_agent=await get_retrieval_agent()
 
     references=[]
     if request.use_references:
@@ -61,7 +61,7 @@ async def generate_document_stream(request: DocumentGenerateRequest, user=Depend
     async def generate():
         try:
             agent = DocumentAgent()
-            retrieval_agent = await RetrievalAgent.create()
+            retrieval_agent = await get_retrieval_agent()
             references = []
             if request.use_references:
                 references = await retrieval_agent.retrieve(query=request.query, top_k=3)
