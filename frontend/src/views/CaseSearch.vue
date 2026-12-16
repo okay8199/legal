@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { searchCases, getCaseDetail } from '../api/cases'
 
 const query = ref('')
@@ -9,17 +9,22 @@ const results = ref([])
 const total = ref(0)
 const loading = ref(false)
 const error = ref('')
+// 是否已经搜过：没搜之前不显示「未找到相关案例」（否则输入框一打字就出现）
+const searched = ref(false)
 
-// 详情弹窗
+// 详情抽屉
 const showDetail = ref(false)
 const detailLoading = ref(false)
 const detail = ref(null)
 
-const courtOptions = ['', '最高人民法院', '高级人民法院', '中级人民法院', '基层人民法院']
-const caseTypeOptions = ['', '民事', '刑事', '行政', '劳动争议', '知识产权', '海事海商']
+const courtOptions = ['最高人民法院', '高级人民法院', '中级人民法院', '基层人民法院']
+const caseTypeOptions = ['民事', '刑事', '行政', '劳动争议', '知识产权', '海事海商']
+// 热门搜索：前端固定词，点击即搜（后端暂无热搜统计接口）
+const hotSearches = ['租房押金退还', '拖欠工资 劳动仲裁', '买卖合同违约金', '交通事故 全责赔偿', '民间借贷 利率上限']
 
-const currentPage = ref(1)
 const pageSize = 10
+const currentPage = ref(1)
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 
 async function doSearch(page = 1) {
   const q = query.value.trim()
@@ -30,20 +35,31 @@ async function doSearch(page = 1) {
 
   error.value = ''
   loading.value = true
-  currentPage.value = page
 
   try {
-    const params = { q, limit: pageSize }
+    const params = { q, limit: pageSize, offset: (page - 1) * pageSize }
     if (courtFilter.value) params.court = courtFilter.value
     if (caseTypeFilter.value) params.case_type = caseTypeFilter.value
     const data = await searchCases(params)
     results.value = data.cases || []
-    total.value = data.total || 0
+    total.value = data.total || 0      // 满足条件的总数（后端返回的总数不受本页条数影响）
+    searched.value = true
+    // 数据变少后请求的页码可能越界（比如停在第 3 页时只剩 2 页数据）：退回最后一页
+    if (results.value.length === 0 && total.value > 0 && page > totalPages.value) {
+      await doSearch(totalPages.value)
+      return
+    }
+    currentPage.value = page
   } catch (e) {
     error.value = e.response?.data?.detail || '搜索失败，请重试'
   } finally {
     loading.value = false
   }
+}
+
+function searchHot(word) {
+  query.value = word
+  doSearch()
 }
 
 async function openDetail(caseId) {
@@ -65,112 +81,189 @@ function closeDetail() {
 }
 
 function handleKeydown(e) {
+  // 输入法选词时按的回车不是搜索（部分浏览器此时 e.key 也是 Enter）
+  if (e.isComposing || e.keyCode === 229) return
   if (e.key === 'Enter') doSearch()
 }
 </script>
 
 <template>
   <div class="max-w-5xl mx-auto px-4 py-8">
-    <h2 class="text-2xl font-bold mb-6" :style="{ color: 'var(--text)' }">案例检索</h2>
-
-    <!-- 搜索区 -->
-    <div class="p-5 rounded-xl border mb-6 space-y-4" :style="{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border)' }">
+    <!-- 搜索区：大输入框 + 热门搜索（替代原"普通输入框+两个下拉"） -->
+    <div class="p-5 rounded-2xl border mb-5" :style="{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border)' }">
       <div class="flex gap-3">
         <input
           v-model="query"
           @keydown="handleKeydown"
           type="text"
-          placeholder="输入关键词搜索案例，如：买卖合同纠纷、交通事故..."
-          class="flex-1 px-4 py-2.5 rounded-lg border text-sm outline-none"
+          placeholder="输入案由、关键词或完整案情描述…"
+          class="flex-1 px-4 py-3 rounded-xl border text-[15px] outline-none"
           :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
         />
         <button
           @click="doSearch()"
           :disabled="loading"
-          class="px-6 py-2.5 rounded-lg text-white font-medium text-sm transition-opacity disabled:opacity-50 cursor-pointer"
-          :style="{ backgroundColor: 'var(--primary)' }"
+          class="px-7 py-3 rounded-xl text-white font-semibold text-sm transition-all disabled:opacity-50 cursor-pointer hover:shadow-lg"
+          :style="{ backgroundColor: 'var(--accent)', boxShadow: '0 4px 14px rgba(201,168,76,0.35)' }"
         >
-          {{ loading ? '搜索中...' : '搜索' }}
+          检 索
         </button>
       </div>
-
-      <div class="flex gap-4">
-        <select
-          v-model="courtFilter"
-          class="px-3 py-2 rounded-lg border text-sm outline-none flex-1"
-          :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
+      <div class="flex items-center gap-2 mt-3 flex-wrap text-xs" :style="{ color: 'var(--text-muted)' }">
+        热门搜索：
+        <button
+          v-for="w in hotSearches"
+          :key="w"
+          @click="searchHot(w)"
+          class="px-3 py-1 rounded-full cursor-pointer text-xs transition-colors"
+          :style="{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg)', border: '1px dashed var(--border)' }"
+          @mouseenter="$event.currentTarget.style.borderColor = 'var(--accent)'"
+          @mouseleave="$event.currentTarget.style.borderColor = 'var(--border)'"
         >
-          <option value="">全部法院</option>
-          <option v-for="c in courtOptions.slice(1)" :key="c" :value="c">{{ c }}</option>
-        </select>
-        <select
-          v-model="caseTypeFilter"
-          class="px-3 py-2 rounded-lg border text-sm outline-none flex-1"
-          :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }"
-        >
-          <option value="">全部案件类型</option>
-          <option v-for="t in caseTypeOptions.slice(1)" :key="t" :value="t">{{ t }}</option>
-        </select>
+          {{ w }}
+        </button>
       </div>
     </div>
 
-    <!-- 错误提示 -->
-    <div v-if="error" class="text-sm p-3 rounded-lg mb-4" style="color: #dc2626; background-color: rgba(220, 38, 38, 0.1);">
-      {{ error }}
-    </div>
+    <!-- 结果布局：左侧筛选面板 + 右侧结果（窄屏筛选面板折叠到上方） -->
+    <div class="grid md:grid-cols-[232px_1fr] gap-5 items-start">
 
-    <!-- 搜索结果 -->
-    <div v-if="loading" class="text-center py-16">
-      <div class="text-sm" :style="{ color: 'var(--text-secondary)' }">搜索中...</div>
-    </div>
-
-    <div v-else-if="results.length === 0 && query" class="text-center py-16">
-      <div class="text-4xl mb-3">🔍</div>
-      <p class="text-sm" :style="{ color: 'var(--text-secondary)' }">未找到相关案例，试试其他关键词</p>
-    </div>
-
-    <div v-else-if="results.length > 0" class="space-y-3">
-      <div class="text-sm mb-2" :style="{ color: 'var(--text-secondary)' }">共找到 {{ total }} 条结果</div>
-
-      <div
-        v-for="(caseItem, i) in results"
-        :key="caseItem.id || i"
-        @click="openDetail(caseItem.id)"
-        class="p-4 rounded-xl border cursor-pointer transition-all hover:shadow-md"
-        :style="{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border)' }"
-      >
-        <div class="flex items-start justify-between mb-2">
-          <h3 class="font-semibold text-sm" :style="{ color: 'var(--text)' }">{{ caseItem.title || '无标题' }}</h3>
-          <span class="text-xs px-2 py-0.5 rounded" :style="{ color: 'var(--primary)', backgroundColor: 'rgba(79,70,229,0.1)' }">
-            {{ caseItem.case_type || '其他' }}
-          </span>
+      <!-- 筛选面板（radio 单选，选择即重新搜索；与后端 court/case_type 参数一一对应） -->
+      <div class="rounded-xl border p-4 md:sticky md:top-[72px]" :style="{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border)' }">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-[13px] font-semibold" :style="{ color: 'var(--text)' }">筛选条件</span>
+          <button
+            class="text-[11px] cursor-pointer border-none bg-transparent p-0"
+            :style="{ color: 'var(--accent)' }"
+            @click="courtFilter = ''; caseTypeFilter = ''; if (searched) doSearch()"
+          >重置</button>
         </div>
-        <div class="grid grid-cols-3 gap-4 text-xs mb-2" :style="{ color: 'var(--text-secondary)' }">
-          <div>案号：{{ caseItem.case_number || '-' }}</div>
-          <div>法院：{{ caseItem.court || '-' }}</div>
-          <div>日期：{{ caseItem.judgment_date || '-' }}</div>
+
+        <div class="py-2.5 border-t" :style="{ borderColor: 'var(--border)' }">
+          <div class="text-xs mb-1.5" :style="{ color: 'var(--text-muted)' }">案件类型</div>
+          <label class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
+            <input type="radio" value="" v-model="caseTypeFilter" @change="searched && doSearch()" class="accent-[#1a365d]" /> 全部
+          </label>
+          <label v-for="t in caseTypeOptions" :key="t" class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
+            <input type="radio" :value="t" v-model="caseTypeFilter" @change="searched && doSearch()" class="accent-[#1a365d]" /> {{ t }}
+          </label>
         </div>
-        <p class="text-xs line-clamp-2" :style="{ color: 'var(--text-secondary)' }">
-          {{ caseItem.summary || '暂无摘要' }}
-        </p>
+
+        <div class="py-2.5 border-t" :style="{ borderColor: 'var(--border)' }">
+          <div class="text-xs mb-1.5" :style="{ color: 'var(--text-muted)' }">法院层级</div>
+          <label class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
+            <input type="radio" value="" v-model="courtFilter" @change="searched && doSearch()" class="accent-[#1a365d]" /> 全部
+          </label>
+          <label v-for="c in courtOptions" :key="c" class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
+            <input type="radio" :value="c" v-model="courtFilter" @change="searched && doSearch()" class="accent-[#1a365d]" /> {{ c }}
+          </label>
+        </div>
+      </div>
+
+      <!-- 右侧：结果 -->
+      <div class="min-w-0">
+        <!-- 错误提示 -->
+        <div v-if="error" class="text-sm p-3 rounded-lg mb-4" style="color: #dc2626; background-color: rgba(220, 38, 38, 0.1);">
+          {{ error }}
+        </div>
+
+        <!-- 初始态：还没搜索 -->
+        <div v-if="!searched && !loading" class="text-center py-14">
+          <div class="text-4xl mb-3">🔍</div>
+          <p class="text-sm" :style="{ color: 'var(--text-secondary)' }">支持案由、关键词组合搜索，也可以直接粘贴一段案情描述</p>
+        </div>
+
+        <!-- 加载中 -->
+        <div v-else-if="loading" class="text-center py-14">
+          <div class="text-sm" :style="{ color: 'var(--text-secondary)' }">搜索中...</div>
+        </div>
+
+        <!-- 空结果 -->
+        <div v-else-if="searched && results.length === 0" class="text-center py-14">
+          <div class="text-4xl mb-3">🔍</div>
+          <p class="text-sm mb-4" :style="{ color: 'var(--text-secondary)' }">未找到相关案例，试试减少筛选条件或换个关键词</p>
+          <button
+            class="px-4 py-2 rounded-lg text-white text-sm font-medium cursor-pointer"
+            :style="{ backgroundColor: 'var(--primary)' }"
+            @click="courtFilter = ''; caseTypeFilter = ''; doSearch()"
+          >清空筛选条件</button>
+        </div>
+
+        <!-- 结果列表 -->
+        <template v-else-if="results.length > 0">
+          <div class="text-xs mb-2" :style="{ color: 'var(--text-muted)', fontFamily: 'Consolas, monospace' }">共 {{ total }} 条结果</div>
+
+          <div
+            v-for="(caseItem, i) in results"
+            :key="caseItem.id || i"
+            @click="openDetail(caseItem.id)"
+            class="p-4 rounded-xl border cursor-pointer transition-all hover:shadow-md mb-2.5"
+            :style="{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }"
+            @mouseenter="$event.currentTarget.style.borderColor = 'var(--primary-light)'"
+            @mouseleave="$event.currentTarget.style.borderColor = 'var(--border)'"
+          >
+            <div class="flex items-start justify-between gap-3 mb-2">
+              <h3 class="font-semibold text-[15px] leading-relaxed m-0" :style="{ color: 'var(--text)' }">{{ caseItem.title || '无标题' }}</h3>
+              <span class="flex-shrink-0 text-xs px-2 py-0.5 rounded" :style="{ color: 'var(--primary)', backgroundColor: 'rgba(26,54,93,0.07)' }">
+                {{ caseItem.case_type || '其他' }}
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs mb-2" :style="{ color: 'var(--text-secondary)' }">
+              <span style="font-family: Consolas, monospace">案号：{{ caseItem.case_number || '-' }}</span>
+              <span>{{ caseItem.court || '-' }}</span>
+              <span>{{ caseItem.judgment_date || '-' }}</span>
+            </div>
+            <p class="text-[12.5px] line-clamp-2 m-0 leading-relaxed" :style="{ color: 'var(--text-secondary)' }">
+              {{ caseItem.summary || '暂无摘要' }}
+            </p>
+          </div>
+
+          <!-- 翻页（总数超过一页时才显示） -->
+          <div
+            v-if="!loading && total > pageSize"
+            class="flex items-center justify-center gap-4 mt-5 text-sm"
+          >
+            <button
+              @click="doSearch(currentPage - 1)"
+              :disabled="currentPage <= 1"
+              class="px-4 py-2 rounded-lg border cursor-pointer transition-opacity disabled:opacity-40 disabled:cursor-default"
+              :style="{ color: 'var(--text)', borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }"
+            >
+              上一页
+            </button>
+            <span :style="{ color: 'var(--text-secondary)' }">第 {{ currentPage }} / {{ totalPages }} 页</span>
+            <button
+              @click="doSearch(currentPage + 1)"
+              :disabled="currentPage >= totalPages"
+              class="px-4 py-2 rounded-lg border cursor-pointer transition-opacity disabled:opacity-40 disabled:cursor-default"
+              :style="{ color: 'var(--text)', borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }"
+            >
+              下一页
+            </button>
+          </div>
+        </template>
       </div>
     </div>
 
-    <!-- 案例详情弹窗 -->
+    <!-- 案例详情抽屉（从右侧滑出，替代原居中弹窗：看详情时不丢检索列表上下文） -->
     <Teleport to="body">
       <div
         v-if="showDetail"
         @click.self="closeDetail"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4"
-        style="background-color: rgba(0,0,0,0.5);"
+        class="fixed inset-0 z-50 flex justify-end"
+        style="background-color: rgba(15,36,64,0.45);"
       >
         <div
-          class="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl p-6"
-          :style="{ backgroundColor: 'var(--bg)', color: 'var(--text)' }"
+          class="w-full sm:w-[560px] h-full overflow-y-auto p-6 sm:p-7"
+          :style="{ backgroundColor: 'var(--bg)', color: 'var(--text)', boxShadow: '-12px 0 40px rgba(15,36,64,0.25)' }"
         >
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-bold">案例详情</h3>
-            <button @click="closeDetail" class="text-lg cursor-pointer" :style="{ color: 'var(--text-secondary)' }">✕</button>
+          <div class="flex items-start justify-between gap-3 pb-3.5 mb-4 border-b" :style="{ borderColor: 'var(--border)' }">
+            <h3 class="font-serif text-base font-bold leading-relaxed m-0">{{ detail?.title || '案例详情' }}</h3>
+            <button
+              @click="closeDetail"
+              class="flex-shrink-0 w-7 h-7 rounded-lg border-none cursor-pointer text-xs"
+              :style="{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }"
+            >✕</button>
           </div>
 
           <div v-if="detailLoading" class="text-center py-8">
@@ -178,41 +271,42 @@ function handleKeydown(e) {
           </div>
 
           <div v-else-if="detail" class="space-y-4">
-            <div>
-              <div class="text-sm font-semibold mb-1">标题</div>
-              <div class="text-sm" :style="{ color: 'var(--text-secondary)' }">{{ detail.title }}</div>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-2 gap-3 p-4 rounded-xl" :style="{ backgroundColor: 'var(--bg-secondary)' }">
               <div>
-                <div class="text-sm font-semibold mb-1">案号</div>
-                <div class="text-sm" :style="{ color: 'var(--text-secondary)' }">{{ detail.case_number }}</div>
+                <div class="text-[11px] mb-0.5" :style="{ color: 'var(--text-muted)' }">案号</div>
+                <div class="text-sm" style="font-family: Consolas, monospace">{{ detail.case_number || '-' }}</div>
               </div>
               <div>
-                <div class="text-sm font-semibold mb-1">审理法院</div>
-                <div class="text-sm" :style="{ color: 'var(--text-secondary)' }">{{ detail.court }}</div>
+                <div class="text-[11px] mb-0.5" :style="{ color: 'var(--text-muted)' }">审理法院</div>
+                <div class="text-sm">{{ detail.court || '-' }}</div>
               </div>
               <div>
-                <div class="text-sm font-semibold mb-1">裁判日期</div>
-                <div class="text-sm" :style="{ color: 'var(--text-secondary)' }">{{ detail.judgment_date }}</div>
+                <div class="text-[11px] mb-0.5" :style="{ color: 'var(--text-muted)' }">裁判日期</div>
+                <div class="text-sm">{{ detail.judgment_date || '-' }}</div>
               </div>
               <div>
-                <div class="text-sm font-semibold mb-1">案件类型</div>
-                <div class="text-sm" :style="{ color: 'var(--text-secondary)' }">{{ detail.case_type }}</div>
+                <div class="text-[11px] mb-0.5" :style="{ color: 'var(--text-muted)' }">案件类型</div>
+                <div class="text-sm">{{ detail.case_type || '-' }}</div>
               </div>
             </div>
             <div>
-              <div class="text-sm font-semibold mb-1">裁判要旨</div>
+              <div class="text-sm font-semibold mb-1.5">裁判要旨</div>
               <div class="text-sm leading-relaxed" :style="{ color: 'var(--text-secondary)' }">{{ detail.summary }}</div>
             </div>
-            <div v-if="detail.content">
-              <div class="text-sm font-semibold mb-1">裁判文书全文</div>
-              <div class="text-sm leading-relaxed whitespace-pre-wrap" :style="{ color: 'var(--text-secondary)' }">{{ detail.content }}</div>
-            </div>
             <div v-if="detail.laws && detail.laws.length > 0">
-              <div class="text-sm font-semibold mb-1">引用法条</div>
-              <ul class="list-disc pl-5 space-y-1">
-                <li v-for="(law, i) in detail.laws" :key="i" class="text-sm" :style="{ color: 'var(--text-secondary)' }">{{ law }}</li>
-              </ul>
+              <div class="text-sm font-semibold mb-1.5">引用法条</div>
+              <div>
+                <span
+                  v-for="(law, i) in detail.laws"
+                  :key="i"
+                  class="inline-flex px-2.5 py-1 rounded-md mr-1.5 mb-1.5 text-xs"
+                  :style="{ backgroundColor: 'rgba(26,54,93,0.06)', border: '1px solid rgba(26,54,93,0.15)', color: 'var(--primary)' }"
+                >{{ law }}</span>
+              </div>
+            </div>
+            <div v-if="detail.content">
+              <div class="text-sm font-semibold mb-1.5">裁判文书全文</div>
+              <div class="text-sm leading-relaxed whitespace-pre-wrap" :style="{ color: 'var(--text-secondary)' }">{{ detail.content }}</div>
             </div>
           </div>
 

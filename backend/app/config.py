@@ -70,4 +70,25 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
- 
+# 代码默认值 / .env.example 里的示例密钥：非调试模式下不允许拿它们启动服务
+PLACEHOLDER_SECRETS = {"secret-key", "change-me", "changeme", "your-secret-key", "please-change-me"}
+
+
+def assert_secret_key_configured(current: "Settings" = None) -> None:
+    """服务启动前检查密钥：仍是示例值（或为空）时拒绝启动。
+
+    用示例密钥签发的 JWT 谁都能伪造。检查放在启动处而不是 Settings 里，
+    是为了让离线测试、建索引脚本这类不依赖 .env 的场景照常 import 配置。
+    """
+    current = current or settings
+    if current.DEBUG:
+        return   # 本地调试可显式放开
+    key = (current.SECRET_KEY or "").strip().lower()
+    if not key or key in PLACEHOLDER_SECRETS:
+        raise RuntimeError(
+            "SECRET_KEY 未配置或仍是示例值，服务拒绝启动。"
+            "请在 backend/.env 的 SECRET_KEY 填一个随机密钥"
+            "（可用 python -c \"import secrets; print(secrets.token_hex(32))\" 生成）；"
+            "仅本地调试时可设置 DEBUG=true 跳过此检查。"
+        )
+

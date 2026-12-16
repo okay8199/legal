@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>法律咨询助手 · UI 重设计 v2（深蓝金 · 组件级重设计）</title>
+<style>
+/* ============ 设计 token：沿用项目现有 style.css ============ */
+:root {
+  --primary: #1a365d;
+  --primary-light: #2c5282;
+  --primary-dark: #0f2440;
+  --accent: #c9a84c;
+  --accent-light: #e8d48b;
+  --bg: #ffffff;
+  --bg-secondary: #f7f8fa;
+  --bg-tertiary: #edf0f5;
+  --text: #1a202c;
+  --text-secondary: #4a5568;
+  --text-muted: #a0aec0;
+  --border: #e2e8f0;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+  --shadow-md: 0 4px 6px rgba(0,0,0,.07);
+  --shadow-lg: 0 10px 25px rgba(0,0,0,.1);
+  --danger: #dc2626;
+  --mono: Consolas, 'Courier New', monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Inter', system-ui, -apple-system, 'Microsoft YaHei', sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; font-size: 14px; }
+.font-serif { font-family: 'Noto Serif SC', Georgia, 'Times New Roman', 'SimSun', serif; }
+a { text-decoration: none; }
+button { font-family: inherit; }
+svg.ic { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ============ 预览工具条（非产品页面） ============ */
+.pv-bar { position: sticky; top: 0; z-index: 999; background: #0f2440; color: #fff; padding: 8px 16px 6px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.pv-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pv-tag { font-size: 12px; letter-spacing: 2px; color: #e8d48b; border: 1px solid rgba(201,168,76,.45); border-radius: 999px; padding: 2px 10px; margin-right: 4px; white-space: nowrap; }
+.pv-btn { background: rgba(255,255,255,.08); color: rgba(255,255,255,.85); border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 4px 12px; font-size: 12px; cursor: pointer; transition: all .15s; }
+.pv-btn:hover { background: rgba(255,255,255,.16); }
+.pv-btn.on { background: #c9a84c; border-color: #c9a84c; color: #0f2440; font-weight: 600; }
+.pv-state-label { font-size: 12px; color: rgba(255,255,255,.55); margin-left: auto; white-space: nowrap; }
+.pv-note { font-size: 12px; color: rgba(255,255,255,.55); }
+
+/* ============ 应用外壳 ============ */
+.app-header { border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 50; backdrop-filter: blur(4px); background: rgba(255,255,255,.92); }
+.app-header .inner { max-width: 1280px; margin: 0 auto; padding: 0 16px; height: 56px; display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 18px; color: var(--text); }
+.brand .logo { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--primary); font-size: 15px; }
+.brand .en { display: inline-flex; align-items: center; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); }
+.brand .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--accent); }
+.mainnav { display: flex; align-items: center; gap: 4px; }
+.mainnav a { font-size: 14px; padding: 6px 12px; border-radius: 6px; color: var(--text-secondary); transition: all .15s; }
+.mainnav a:hover { background: var(--bg-tertiary); }
+.mainnav a.active { color: var(--primary); font-weight: 600; background: rgba(26,54,93,.08); box-shadow: inset 0 -2px 0 var(--accent); }
+.authzone { display: flex; align-items: center; gap: 12px; }
+.authzone .nick { font-size: 14px; color: var(--text-secondary); }
+.btn-outline-sm { font-size: 14px; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border); color: var(--text-secondary); background: transparent; cursor: pointer; }
+.btn-outline-sm:hover { background: var(--bg-tertiary); }
+.btn-primary-sm { font-size: 14px; padding: 6px 16px; border-radius: 6px; color: #fff; background: var(--primary); border: none; cursor: pointer; }
+.btn-primary-sm:hover { box-shadow: var(--shadow-md); }
+
+/* ============ 通用 ============ */
+.btn-primary { padding: 10px 24px; border-radius: 8px; color: #fff; font-weight: 500; font-size: 14px; background: var(--primary); border: none; cursor: pointer; }
+.btn-primary:disabled { opacity: .5; cursor: default; }
+.btn-gold { padding: 10px 24px; border-radius: 8px; color: #fff; font-weight: 600; font-size: 14px; background: var(--accent); border: none; cursor: pointer; box-shadow: 0 4px 14px rgba(201,168,76,.4); transition: all .2s; }
+.btn-gold:hover { box-shadow: 0 8px 20px rgba(201,168,76,.45); transform: translateY(-1px); }
+.btn-gold:disabled { opacity: .5; cursor: default; transform: none; }
+.spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; vertical-align: -2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.field-label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; color: var(--text); }
+.input, .textarea, .select { width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; outline: none; font-family: inherit; transition: border-color .15s, box-shadow .15s; }
+.textarea { resize: none; line-height: 1.6; }
+.input:focus, .textarea:focus, .select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,54,93,.12); }
+.err-banner { font-size: 14px; padding: 12px; border-radius: 8px; color: var(--danger); background: rgba(220,38,38,.1); }
+.markdown-body p { margin: 0 0 8px; line-height: 1.7; }
+.markdown-body p:last-child { margin-bottom: 0; }
+.markdown-body ul { margin: 4px 0 8px; padding-left: 24px; }
+.markdown-body li { margin-bottom: 4px; line-height: 1.7; }
+.markdown-body strong { color: var(--primary); }
+.cursor { display: inline-block; width: 8px; height: 16px; margin-left: 4px; border-radius: 2px; background: var(--text-secondary); animation: blink 1s infinite; vertical-align: -2px; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+.law-chip { display: inline-flex; padding: 3px 10px; border-radius: 6px; background: rgba(26,54,93,.06); border: 1px solid rgba(26,54,93,.15); color: var(--primary); font-size: 12px; margin: 0 6px 6px 0; }
+.overlay { position: fixed; inset: 0; z-index: 80; display: flex; background: rgba(15,36,64,.45); }
+
+/* ============ 首页 v2：删渐变横幅，改“中央提问框”式 ============ */
+.hero2 { background: linear-gradient(180deg, rgba(26,54,93,.04), rgba(26,54,93,0) 70%), var(--bg); border-bottom: 1px solid var(--border); overflow: hidden; }
+.hero2 .inner { max-width: 880px; margin: 0 auto; padding: 72px 16px 64px; text-align: center; position: relative; }
+.hero2 .badge { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px; border-radius: 999px; font-size: 12px; letter-spacing: 1px; color: var(--accent); background: rgba(201,168,76,.1); border: 1px solid rgba(201,168,76,.35); margin-bottom: 24px; }
+.hero2 .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.hero2 h1 { font-size: 44px; font-weight: 700; line-height: 1.3; margin: 0 0 16px; color: var(--text); }
+.hero2 h1 .gold { color: var(--accent); }
+.hero2 .sub { font-size: 16px; color: var(--text-secondary); margin: 0 0 36px; }
+.askbox { max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 18px; background: var(--bg); border: 2px solid var(--primary); border-radius: 14px; box-shadow: 0 8px 24px rgba(26,54,93,.1); }
+.askbox svg { color: var(--text-muted); flex-shrink: 0; }
+.askbox input { flex: 1; border: none; outline: none; font-size: 15px; font-family: inherit; color: var(--text); background: transparent; }
+.askbox input::placeholder { color: var(--text-muted); }
+.askbox .btn-gold { padding: 10px 22px; border-radius: 9px; }
+.quick-chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 20px; }
+.qchip { padding: 7px 16px; border-radius: 999px; font-size: 13px; color: var(--text-secondary); background: var(--bg); border: 1px solid var(--border); cursor: pointer; transition: all .15s; }
+.qchip:hover { border-color: var(--accent); color: var(--primary); background: rgba(201,168,76,.08); }
+.hero2 .foot-note { margin-top: 18px; font-size: 12px; color: var(--text-muted); }
+.hero2 .deco { position: absolute; color: var(--primary); opacity: .06; pointer-events: none; }
+
+.stats2 { max-width: 880px; margin: 0 auto; padding: 28px 16px; display: flex; justify-content: center; }
+.stats2 .item { text-align: center; padding: 0 44px; }
+.stats2 .item + .item { border-left: 1px solid var(--border); }
+.stats2 .num { font-family: 'Noto Serif SC', Georgia, serif; font-size: 28px; font-weight: 700; color: var(--accent); }
+.stats2 .lbl { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+
+.section-head { text-align: center; margin-bottom: 40px; }
+.section-head h2 { font-family: 'Noto Serif SC', Georgia, serif; font-size: 26px; font-weight: 700; margin: 0 0 10px; }
+.section-head .rule { width: 48px; height: 2px; margin: 0 auto 14px; background: var(--accent); }
+.section-head p { font-size: 14px; color: var(--text-secondary); margin: 0; }
+
+.steps { max-width: 880px; margin: 0 auto; padding: 0 16px 72px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.step { position: relative; padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); box-shadow: var(--shadow-sm); }
+.step .no { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 700; font-size: 15px; color: #fff; background: var(--accent); margin-bottom: 14px; }
+.step h3 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+.step p { font-size: 13px; line-height: 1.7; color: var(--text-secondary); margin: 0; }
+.step::after { content: ""; position: absolute; top: 40px; right: -24px; width: 24px; height: 1px; background: var(--border); }
+.step:last-child::after { display: none; }
+
+.demo { background: var(--primary-dark); padding: 64px 0; }
+.demo .inner { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+.demo .cap { text-align: center; margin-bottom: 32px; }
+.demo .cap h2 { font-family: 'Noto Serif SC', serif; font-size: 24px; color: #fff; margin: 0 0 10px; }
+.demo .cap p { font-size: 13px; color: rgba(255,255,255,.6); margin: 0; }
+.demo-panel { display: grid; grid-template-columns: 3fr 2fr; gap: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-lg); }
+.demo-q { background: var(--primary); color: #fff; padding: 24px 28px; font-size: 15px; line-height: 1.8; }
+.demo-q .who { font-size: 12px; color: var(--accent-light); letter-spacing: 1px; margin-bottom: 8px; }
+.demo-a { background: var(--bg); padding: 24px 28px; font-size: 14px; line-height: 1.8; color: var(--text); }
+.demo-a .who { font-size: 12px; color: var(--accent); letter-spacing: 1px; margin-bottom: 8px; }
+.demo-a .refs { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); font-size: 12px; color: var(--text-secondary); }
+.demo-a .refs .n { display: inline-flex; width: 16px; height: 16px; border-radius: 4px; align-items: center; justify-content: center; background: rgba(201,168,76,.18); color: var(--accent); font-weight: 600; font-size: 11px; margin-right: 4px; }
+
+.features2 { max-width: 880px; margin: 0 auto; padding: 72px 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.fcard { padding: 28px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); box-shadow: var(--shadow-sm); transition: all .25s; }
+.fcard:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: rgba(201,168,76,.6); }
+.fcard .icon { width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(26,54,93,.08); margin-bottom: 16px; color: var(--primary); }
+.fcard:hover .icon { background: rgba(201,168,76,.15); color: var(--accent); }
+.fcard h3 { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
+.fcard p { font-size: 13px; line-height: 1.7; color: var(--text-secondary); margin: 0 0 14px; }
+.fcard .go { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--accent); }
+
+.cta2 { background: var(--primary-dark); padding: 64px 16px; text-align: center; }
+.cta2 h2 { font-family: 'Noto Serif SC', serif; font-size: 26px; color: #fff; margin: 0 0 12px; }
+.cta2 p { font-size: 14px; color: rgba(255,255,255,.65); margin: 0 0 28px; }
+
+/* ============ 认证页 v2：分屏 ============ */
+.auth-split { max-width: 960px; margin: 48px auto; display: grid; grid-template-columns: 5fr 6fr; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-lg); }
+.auth-brand { background: linear-gradient(160deg, var(--primary-dark), var(--primary) 70%); color: #fff; padding: 48px 40px; display: flex; flex-direction: column; }
+.auth-brand h3 { font-family: 'Noto Serif SC', serif; font-size: 26px; line-height: 1.6; margin: 0 0 12px; }
+.auth-brand .en-line { width: 40px; height: 2px; background: var(--accent); margin-bottom: 20px; }
+.auth-brand ul { list-style: none; margin: 0 0 auto; padding: 0; }
+.auth-brand li { font-size: 13px; color: rgba(255,255,255,.8); margin-bottom: 12px; display: flex; gap: 8px; align-items: flex-start; }
+.auth-brand li svg { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+.auth-brand .scales-art { margin-top: 32px; opacity: .5; }
+.auth-form { padding: 48px 44px; }
+.auth-form h2 { font-size: 24px; font-weight: 700; margin: 0 0 6px; }
+.auth-form .sub { font-size: 14px; color: var(--text-secondary); margin: 0 0 28px; }
+.auth-form form > * + * { margin-top: 16px; }
+.auth-form .submit { width: 100%; padding: 11px 0; border-radius: 8px; color: #fff; font-weight: 500; font-size: 14px; background: var(--primary); border: none; cursor: pointer; }
+.auth-form .submit:disabled { opacity: .5; }
+.auth-form .switch { font-size: 14px; text-align: center; margin: 24px 0 0; color: var(--text-secondary); }
+.auth-form .switch a { font-weight: 500; color: var(--primary); }
+
+/* ============ 法律咨询 v2 ============ */
+body.clean .pv-bar { display: none !important; }
+body.clean .chat-shell-v2 { height: calc(100vh - 56px) !important; }
+.chat-shell-v2 { display: flex; height: calc(100vh - 104px); min-height: 560px; }
+.chat-side-v2 { width: 288px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--bg-secondary); border-right: 1px solid var(--border); }
+.chat-side-v2 .top { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.chat-side-v2 .search { position: relative; }
+.chat-side-v2 .search input { width: 100%; padding: 7px 10px 7px 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); font-size: 13px; outline: none; color: var(--text); }
+.chat-side-v2 .search svg { position: absolute; left: 9px; top: 8px; color: var(--text-muted); }
+.chat-side-v2 .newbtn { width: 100%; padding: 8px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #fff; background: var(--primary); border: none; cursor: pointer; }
+.sess-groups { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.sess-group-cap { font-size: 11px; color: var(--text-muted); padding: 10px 12px 4px; letter-spacing: 1px; }
+.sess-item { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 8px; cursor: pointer; transition: background .15s; }
+.sess-item:hover { background: var(--bg-tertiary); }
+.sess-item.sel { background: rgba(26,54,93,.08); box-shadow: inset 2px 0 0 var(--accent); }
+.sess-item .t { flex: 1; font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sess-item .time { font-family: var(--mono); font-size: 10px; color: var(--text-muted); }
+.sess-item .del { opacity: 0; border: none; background: none; color: var(--text-muted); cursor: pointer; font-size: 12px; padding: 2px 4px; border-radius: 4px; }
+.sess-item:hover .del { opacity: 1; }
+.sess-item .del:hover { color: var(--danger); background: rgba(220,38,38,.08); }
+.chat-main-v2 { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.chat-scroll-v2 { flex: 1; overflow-y: auto; }
+.cite-panel { display: none; }
+@media (min-width: 1280px) {
+  .cite-panel { display: flex; flex-direction: column; width: 280px; flex-shrink: 0; border-left: 1px solid var(--border); background: var(--bg-secondary); }
+}
+.cite-panel .head { padding: 14px 16px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 6px; }
+.cite-panel .head .cnt { font-family: var(--mono); font-size: 11px; color: var(--accent); background: rgba(201,168,76,.15); border-radius: 4px; padding: 1px 7px; }
+.cite-panel .list { flex: 1; overflow-y: auto; padding: 10px 12px; }
+.cite-item { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); margin-bottom: 8px; cursor: pointer; transition: border-color .15s; }
+.cite-item:hover { border-color: var(--accent); }
+.cite-item .tt { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+.cite-item .sn { font-family: var(--mono); font-size: 10.5px; color: var(--text-muted); }
+.cite-item .kind { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px; margin-bottom: 5px; }
+.cite-item .kind.law { color: var(--primary); background: rgba(26,54,93,.08); }
+.cite-item .kind.case { color: var(--accent); background: rgba(201,168,76,.12); }
+.msglist-v2 { max-width: 720px; margin: 0 auto; }
+.msg-v2 { display: flex; gap: 12px; padding: 18px 16px; }
+.msg-v2.user { flex-direction: row-reverse; }
+.avatar-v2 { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #fff; }
+.avatar-v2.ai { background: var(--primary); }
+.avatar-v2.me { background: var(--accent); }
+.msgbody-v2 { max-width: 82%; min-width: 0; }
+.bubble-v2 { padding: 10px 16px; border-radius: 12px; font-size: 14px; line-height: 1.7; }
+.bubble-v2.user { background: var(--primary); color: #fff; border-top-right-radius: 4px; }
+.bubble-v2.ai { background: var(--bg-secondary); border-top-left-radius: 4px; }
+.msg-actions { display: flex; gap: 2px; margin-top: 6px; padding-left: 4px; }
+.icon-btn { border: none; background: none; color: var(--text-muted); cursor: pointer; padding: 4px 7px; border-radius: 6px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.icon-btn:hover { background: var(--bg-tertiary); color: var(--primary); }
+.ref-inline { color: var(--accent); font-weight: 600; font-size: 12px; cursor: pointer; }
+.ref-inline:hover { text-decoration: underline; }
+.chat-empty-v2 { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 24px; }
+.chat-empty-v2 .greet { font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+.chat-empty-v2 .hint { font-size: 13px; color: var(--text-secondary); margin-bottom: 24px; }
+.askbox.small { max-width: 640px; border-width: 1.5px; box-shadow: var(--shadow-md); }
+.askbox.small input { font-size: 14px; }
+.chat-empty-v2 .chips-cap { margin: 22px 0 10px; font-size: 12px; color: var(--text-muted); }
+.chat-empty-v2 .quick-chips { margin-top: 0; }
+.chat-inputbar-v2 { border-top: 1px solid var(--border); padding: 12px 16px 8px; background: var(--bg); }
+.chat-inputbar-v2 .bar { display: flex; align-items: flex-end; gap: 10px; max-width: 720px; margin: 0 auto; }
+.chat-inputbar-v2 .textarea { flex: 1; border-radius: 10px; max-height: 120px; padding: 10px 14px; }
+.chat-inputbar-v2 .send { padding: 10px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; color: #fff; background: var(--primary); border: none; cursor: pointer; }
+.chat-inputbar-v2 .send:disabled { opacity: .4; }
+.chat-inputbar-v2 .stop { padding: 10px 18px; border-radius: 10px; font-size: 14px; color: #fff; background: #ef4444; border: none; cursor: pointer; }
+.chat-inputbar-v2 .foot { max-width: 720px; margin: 6px auto 0; font-size: 11px; color: var(--text-muted); text-align: center; }
+
+/* ============ 案例检索 v2 ============ */
+.cases-v2 { max-width: 1120px; margin: 0 auto; padding: 32px 16px 48px; }
+.cases-v2 .search-hero { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 20px; }
+.cases-v2 .big-search { display: flex; gap: 10px; }
+.cases-v2 .big-search .input { flex: 1; padding: 12px 16px; font-size: 15px; border-radius: 10px; }
+.cases-v2 .big-search .btn-gold { border-radius: 10px; padding: 12px 28px; }
+.hot-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--text-muted); flex-wrap: wrap; }
+.hot-row .hot { padding: 4px 12px; border-radius: 999px; border: 1px dashed var(--border); color: var(--text-secondary); cursor: pointer; background: var(--bg); }
+.hot-row .hot:hover { border-color: var(--accent); color: var(--primary); }
+.cases-layout { display: grid; grid-template-columns: 232px 1fr; gap: 20px; align-items: start; }
+.filter-rail { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 16px; position: sticky; top: 72px; }
+.filter-rail .cap { font-size: 13px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+.filter-rail .cap .reset { font-size: 11px; color: var(--accent); cursor: pointer; font-weight: 400; }
+.fgroup { padding: 10px 0; border-top: 1px solid var(--border); }
+.fgroup .gt { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+.fgroup label { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-secondary); padding: 4px 0; cursor: pointer; }
+.fgroup input { accent-color: var(--primary); }
+.results-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.sort-tabs { display: inline-flex; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+.sort-tabs .tab { font-size: 13px; padding: 5px 14px; border-radius: 6px; color: var(--text-secondary); cursor: pointer; border: none; background: none; }
+.sort-tabs .tab.on { background: var(--primary); color: #fff; font-weight: 500; }
+.results-head .total { font-size: 12px; color: var(--text-muted); font-family: var(--mono); }
+.ai-summary { border-left: 4px solid var(--accent); background: rgba(26,54,93,.05); border-radius: 0 10px 10px 0; padding: 14px 18px; margin-bottom: 16px; }
+.ai-summary .cap { font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.ai-summary p { margin: 0; font-size: 13px; line-height: 1.8; color: var(--text); }
+.ai-summary .meta { margin-top: 8px; font-family: var(--mono); font-size: 10.5px; color: var(--text-muted); }
+.case-card { padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); cursor: pointer; transition: all .15s; margin-bottom: 10px; }
+.case-card:hover { border-color: var(--primary-light); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.case-card .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.case-card h3 { font-size: 15px; font-weight: 600; margin: 0; line-height: 1.5; }
+.case-card .rel { flex-shrink: 0; font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--accent); background: rgba(201,168,76,.12); padding: 2px 8px; border-radius: 6px; }
+.case-card .meta { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin: 8px 0; flex-wrap: wrap; }
+.case-card .meta .mono { font-family: var(--mono); }
+.case-card .sum { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 8px; }
+.case-card .laws { display: flex; flex-wrap: wrap; }
+.pager-v2 { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 20px; font-size: 13px; }
+.pager-v2 button { padding: 7px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; font-size: 13px; }
+.pager-v2 button:disabled { opacity: .4; cursor: default; }
+.pager-v2 .pg { font-family: var(--mono); color: var(--text-secondary); }
+.empty-v2 { text-align: center; padding: 72px 0; }
+.empty-v2 .em { font-size: 36px; margin-bottom: 12px; }
+.empty-v2 p { font-size: 14px; color: var(--text-secondary); margin: 0 0 16px; }
+.drawer-wrap { align-items: stretch; justify-content: flex-end; padding: 0; }
+.drawer { width: 560px; max-width: 92vw; background: var(--bg); overflow-y: auto; padding: 24px 28px 32px; box-shadow: -12px 0 40px rgba(15,36,64,.25); }
+.drawer .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+.drawer h3 { font-family: 'Noto Serif SC', serif; font-size: 17px; margin: 0; line-height: 1.6; }
+.drawer .x { border: none; background: var(--bg-tertiary); color: var(--text-secondary); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; flex-shrink: 0; font-size: 13px; }
+.drawer .x:hover { background: var(--border); }
+.drawer .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: var(--bg-secondary); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+.drawer .meta-grid .k { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+.drawer .meta-grid .v { font-size: 13px; color: var(--text); }
+.drawer .v.mono { font-family: var(--mono); }
+.drawer .sec { margin-bottom: 16px; }
+.drawer .sec .k { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.drawer .sec .v { font-size: 13px; color: var(--text-secondary); line-height: 1.8; }
+.drawer .sec .v.pre { white-space: pre-wrap; }
+
+/* ============ 文书生成 v2 ============ */
+.doc-v2 { max-width: 1120px; margin: 0 auto; padding: 32px 16px 48px; display: grid; grid-template-columns: 5fr 7fr; gap: 24px; align-items: start; }
+.doc-form-v2 > * + * { margin-top: 20px; }
+.type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.type-card { border: 1.5px solid var(--border); border-radius: 10px; background: var(--bg); padding: 12px 6px; text-align: center; cursor: pointer; transition: all .15s; }
+.type-card .ic { color: var(--text-muted); display: block; margin: 0 auto 6px; }
+.type-card .nm { font-size: 12.5px; color: var(--text-secondary); }
+.type-card:hover { border-color: var(--primary-light); }
+.type-card.sel { border-color: var(--primary); background: rgba(26,54,93,.05); }
+.type-card.sel .ic, .type-card.sel .nm { color: var(--primary); }
+.type-card.sel .nm { font-weight: 600; }
+.kv-rows { display: flex; flex-direction: column; gap: 8px; }
+.kv-row { display: grid; grid-template-columns: 130px 1fr 26px; gap: 8px; align-items: center; }
+.kv-row .input { padding: 7px 10px; font-size: 13px; }
+.kv-row .rm { border: none; background: none; color: var(--text-muted); cursor: pointer; font-size: 14px; }
+.kv-row .rm:hover { color: var(--danger); }
+.kv-add { width: 100%; padding: 7px; border: 1px dashed var(--border); border-radius: 8px; background: none; color: var(--text-muted); font-size: 13px; cursor: pointer; }
+.kv-add:hover { border-color: var(--accent); color: var(--primary); }
+#docBtnV2 { width: 100%; padding: 11px 0; }
+.doc-right { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; min-height: 560px; background: var(--bg); }
+.paper-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--bg-secondary); }
+.paper-toolbar .nm { font-size: 13px; font-weight: 600; }
+.paper-toolbar .tools { display: flex; gap: 6px; align-items: center; }
+.paper-toolbar .tools .wc { font-family: var(--mono); font-size: 11px; color: var(--text-muted); margin-right: 4px; }
+.paper-toolbar .tools button { font-size: 12px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text-secondary); cursor: pointer; }
+.paper-toolbar .tools button:hover { border-color: var(--accent); color: var(--primary); }
+.paper-body { flex: 1; overflow-y: auto; background: var(--bg-tertiary); padding: 24px; }
+.paper { max-width: 640px; margin: 0 auto; background: var(--bg); border-radius: 4px; box-shadow: var(--shadow-md); padding: 48px 56px; min-height: 560px; font-size: 14px; line-height: 2.1; color: var(--text); }
+.paper .p-title { text-align: center; font-family: 'Noto Serif SC', serif; font-size: 19px; font-weight: 700; letter-spacing: 5px; margin-bottom: 20px; }
+.paper .p-meta { font-size: 13px; color: var(--text-secondary); line-height: 2; margin-bottom: 14px; }
+.paper .p-para { text-indent: 2em; margin-bottom: 8px; }
+.paper .p-sec { text-indent: 2em; font-weight: 600; }
+.doc-empty-v2 { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.doc-empty-v2 .em { font-size: 34px; }
+.doc-empty-v2 p { font-size: 13px; color: var(--text-secondary); margin: 0; }
+.doc-refs-v2 { border-top: 1px solid var(--border); padding: 14px 16px; background: var(--bg-secondary); }
+.doc-refs-v2 .cap { font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+.doc-refs-v2 .item { display: flex; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg); margin-bottom: 6px; font-size: 12px; color: var(--text-secondary); }
+.doc-refs-v2 .item .n { flex-shrink: 0; width: 18px; height: 18px; border-radius: 4px; display: flex; align-items: center; justify-content: center; background: rgba(201,168,76,.18); color: var(--accent); font-weight: 600; font-size: 11px; }
+.doc-refs-v2 .item b { color: var(--text); }
+
+/* ============ 页面/状态机制 ============ */
+section[data-page] { display: none; }
+body[data-page="home"] section[data-page="home"] { display: block; }
+body[data-page="chat"] section[data-page="chat"] { display: block; }
+body[data-page="cases"] section[data-page="cases"] { display: block; }
+body[data-page="documents"] section[data-page="documents"] { display: block; }
+body[data-page="login"] section[data-page="login"] { display: block; }
+body[data-page="register"] section[data-page="register"] { display: block; }
+[data-states] { display: none; }
+[data-states].cur { display: block; }
+.pv-hide { display: none !important; }
+</style>
+</head>
+<body data-page="home" data-state="guest">
+
+<div class="pv-bar">
+  <div class="pv-row" id="pvPages">
+    <span class="pv-tag">重设计 v2 · 组件级</span>
+    <button class="pv-btn on" data-go="home">首页</button>
+    <button class="pv-btn" data-go="chat">法律咨询</button>
+    <button class="pv-btn" data-go="cases">案例检索</button>
+    <button class="pv-btn" data-go="documents">文书生成</button>
+    <button class="pv-btn" data-go="login">登录</button>
+    <button class="pv-btn" data-go="register">注册</button>
+    <span style="width:1px;height:18px;background:rgba(255,255,255,.2)"></span>
+    <span class="pv-note">配色沿用现状深蓝金；本版增删页面组件（详见会话清单）</span>
+    <span class="pv-state-label" id="pvStateLabel"></span>
+  </div>
+  <div class="pv-row" id="pvStates" style="margin-top:6px"></div>
+</div>
+
+<header class="app-header">
+  <div class="inner">
+    <a class="brand" href="javascript:void(0)">
+      <span class="logo">法</span>
+      <span class="font-serif">法律咨询助手</span>
+      <span class="sep"></span>
+      <span class="en">AI Legal</span>
+    </a>
+    <nav class="mainnav">
+      <a href="javascript:void(0)" data-nav="chat">法律咨询</a>
+      <a href="javascript:void(0)" data-nav="documents">文书生成</a>
+      <a href="javascript:void(0)" data-nav="cases">案例检索</a>
+    </nav>
+    <div class="authzone" id="authzone"></div>
+  </div>
+</header>
+
+<!-- ══════════ 首页 v2 ══════════ -->
+<section data-page="home">
+  <div class="hero2">
+    <svg class="deco" style="top:24px; right:6%;" width="180" height="180" viewBox="0 0 340 300" stroke="currentColor" fill="none" stroke-width="10"><circle cx="170" cy="46" r="7"/><line x1="170" y1="53" x2="170" y2="262"/><line x1="110" y1="268" x2="230" y2="268"/><line x1="56" y1="70" x2="284" y2="70"/><path d="M18 150 A 38 38 0 0 0 94 150"/><path d="M246 150 A 38 38 0 0 0 322 150"/></svg>
+    <div class="inner">
+      <div class="badge"><span class="dot"></span>智能法律服务系统</div>
+      <h1 class="font-serif">说出你的法律问题<br><span class="gold">AI 为你检索依据、给出分析</span></h1>
+      <p class="sub">法律咨询 · 类案检索 · 文书生成，一站式完成，每个回答都标注法律依据</p>
+      <div class="askbox">
+        <svg class="ic" width="20" height="20" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input placeholder="描述你的法律问题，如：租房漏水房东不维修，能退租吗？">
+        <button class="btn-gold" data-go="chat">开始咨询</button>
+      </div>
+      <div class="quick-chips">
+        <button class="qchip" data-go="chat">租房纠纷 · 押金退还</button>
+        <button class="qchip" data-go="chat">劳动仲裁 · 拖欠工资</button>
+        <button class="qchip" data-go="chat">买卖合同 · 货款追讨</button>
+        <button class="qchip" data-go="chat">交通事故 · 赔偿标准</button>
+        <button class="qchip" data-go="chat">遗产继承 · 公证流程</button>
+      </div>
+      <p class="foot-note">回车直接开始 · 基于 50,000+ 裁判案例与法律知识库 · 回答仅供参考</p>
+    </div>
+  </div>
+
+  <div class="stats2">
+    <div class="item"><div class="num">10,000+</div><div class="lbl">累计法律服务</div></div>
+    <div class="item"><div class="num">500+</div><div class="lbl">法律文书模板</div></div>
+    <div class="item"><div class="num">50,000+</div><div class="lbl">案例库收录</div></div>
+  </div>
+
+  <div class="section-head">
+    <h2>三步获得专业法律意见</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <div class="no">壹</div>
+      <h3>描述你的问题</h3>
+      <p>用大白话说明发生了什么，不需要专业术语，AI 会追问关键细节。</p>
+    </div>
+    <div class="step">
+      <div class="no">贰</div>
+      <h3>AI 检索法律依据</h3>
+      <p>同步检索法条、司法解释与 50,000+ 裁判案例，找出与你的案情最相近的依据。</p>
+    </div>
+    <div class="step">
+      <div class="no">叁</div>
+      <h3>获得分析与建议</h3>
+      <p>得到附引用来源的分析意见，可直接继续生成起诉状等法律文书。</p>
+    </div>
+  </div>
+
+  <div class="demo">
+    <div class="inner">
+      <div class="cap"><h2>每个回答，都带着依据来</h2><p>AI 回答中的每一个结论都能追溯到法条、类案或知识库原文</p></div>
+      <div class="demo-panel">
+        <div class="demo-q">
+          <div class="who">用户提问</div>
+          我和房东签了一年合同，住了三个月房屋漏水严重，房东不维修，我想退租并要回押金，怎么办？
+        </div>
+        <div class="demo-a">
+          <div class="who">AI 回答</div>
+          <strong>你有权要求维修或解除合同。</strong>依据《民法典》第七百一十二条，出租人应当履行维修义务；经催告仍不履行的，你可以自行维修并由房东承担费用，漏水严重影响居住的还可以解除合同、要求退还押金。建议先书面催告并保留照片、聊天记录等证据。如房东拒不配合，可向房屋所在地法院起诉。
+          <div class="refs">
+            <div><span class="n">1</span>《民法典》第七百一十二条 · 维修义务</div>
+            <div><span class="n">2</span>类案 (2021)京01民终1234号 · 催告后解除合同获支持</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-head" style="padding-top:64px"><h2>核心法律服务</h2><div class="rule"></div></div>
+  <div class="features2">
+    <div class="fcard" data-go="chat">
+      <div class="icon"><svg class="ic" width="24" height="24" viewBox="0 0 24 24"><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg></div>
+      <h3>法律咨询</h3>
+      <p>与 AI 对话分析案情，回答逐条标注法条与类案来源，可追问细节。</p>
+      <div class="go">开始咨询 <svg class="ic" width="14" height="14" viewBox="0 0 24 24" style="stroke-width:2"><path d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg></div>
+    </div>
+    <div class="fcard" data-go="documents">
+      <div class="icon"><svg class="ic" width="24" height="24" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg></div>
+      <h3>文书生成</h3>
+      <p>起诉状、答辩状、仲裁申请书一键成稿，右侧纸面实时预览，支持导出。</p>
+      <div class="go">开始生成 <svg class="ic" width="14" height="14" viewBox="0 0 24 24" style="stroke-width:2"><path d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg></div>
+    </div>
+    <div class="fcard" data-go="cases">
+      <div class="icon"><svg class="ic" width="24" height="24" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg></div>
+      <h3>案例检索</h3>
+      <p>按案由、法院层级、年份组合筛选，AI 自动汇总类案裁判倾向。</p>
+      <div class="go">开始检索 <svg class="ic" width="14" height="14" viewBox="0 0 24 24" style="stroke-width:2"><path d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg></div>
+    </div>
+  </div>
+
+  <div class="cta2">
+    <h2>开始您的智能法律之旅</h2>
+    <p>注册即可免费体验，让专业法律帮助触手可及</p>
+    <button class="btn-gold" data-go="register">免费注册</button>
+  </div>
+</section>
+
+<!-- ══════════ 登录 v2（分屏） ══════════ -->
+<section data-page="login">
+  <div class="auth-split">
+    <div class="auth-brand">
+      <h3>让专业法律帮助<br>触手可及</h3>
+      <div class="en-line"></div>
+      <ul>
+        <li><svg class="ic" width="15" height="15" viewBox="0 0 24 24" style="stroke-width:2"><path d="M9 12l2 2 4-4"/></svg>回答逐条标注法条与类案来源</li>
+        <li><svg class="ic" width="15" height="15" viewBox="0 0 24 19" style="stroke-width:2"><path d="M9 12l2 2 4-4"/></svg>50,000+ 裁判案例随时检索</li>
+        <li><svg class="ic" width="15" height="15" viewBox="0 0 24 24" style="stroke-width:2"><path d="M9 12l2 2 4-4"/></svg>咨询记录云端保存，随时回看</li>
+      </ul>
+      <svg class="scales-art" width="150" height="130" viewBox="0 0 340 300" stroke="#fff" fill="none" stroke-width="8"><circle cx="170" cy="46" r="7"/><line x1="170" y1="53" x2="170" y2="262"/><line x1="110" y1="268" x2="230" y2="268"/><line x1="56" y1="70" x2="284" y2="70"/><path d="M18 150 A 38 38 0 0 0 94 150"/><path d="M246 150 A 38 38 0 0 0 322 150"/></svg>
+    </div>
+    <div class="auth-form">
+      <h2>欢迎回来</h2>
+      <p class="sub">登录您的法律咨询助手账号</p>
+      <form onsubmit="return false">
+        <div>
+          <label class="field-label">用户名</label>
+          <input class="input" value="zhangsan">
+        </div>
+        <div>
+          <label class="field-label">密码</label>
+          <input class="input" type="password" value="••••••••">
+        </div>
+        <div class="err-banner pv-login-err pv-hide">用户名或密码错误，请重试</div>
+        <button class="submit">登录</button>
+      </form>
+      <p class="switch">还没有账号？<a href="javascript:void(0)" data-go="register" style="cursor:pointer">立即注册</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 注册 v2（分屏） ══════════ -->
+<section data-page="register">
+  <div class="auth-split">
+    <div class="auth-brand">
+      <h3>创建账号<br>三步开始咨询</h3>
+      <div class="en-line"></div>
+      <ul>
+        <li><svg class="ic" width="15" height="15" viewBox="0 0 24 24" style="stroke-width:2"><path d="M9 12l2 2 4-4"/></svg>免费注册，无隐藏收费</li>
+        <li><svg class="ic" width="15" height="15" viewBox="0 0 24 24" style="stroke-width:2"><path d="M9 12l2 2 4-4"/></svg>咨询内容加密存储</li>
+        <li><svg class="ic" width="15" height="15" viewBox="0 0 24 24" style="stroke-width:2"><path d="M9 12l2 2 4-4"/></svg>昵称选填，保护隐私</li>
+      </ul>
+      <svg class="scales-art" width="150" height="130" viewBox="0 0 340 300" stroke="#fff" fill="none" stroke-width="8"><circle cx="170" cy="46" r="7"/><line x1="170" y1="53" x2="170" y2="262"/><line x1="110" y1="268" x2="230" y2="268"/><line x1="56" y1="70" x2="284" y2="70"/><path d="M18 150 A 38 38 0 0 0 94 150"/><path d="M246 150 A 38 38 0 0 0 322 150"/></svg>
+    </div>
+    <div class="auth-form">
+      <h2>创建账号</h2>
+      <p class="sub">注册法律咨询助手账号</p>
+      <form onsubmit="return false">
+        <div>
+          <label class="field-label">用户名 <span style="color:#ef4444">*</span></label>
+          <input class="input" placeholder="请输入用户名">
+        </div>
+        <div>
+          <label class="field-label">邮箱 <span style="color:#ef4444">*</span></label>
+          <input class="input" placeholder="请输入邮箱">
+        </div>
+        <div>
+          <label class="field-label">密码 <span style="color:#ef4444">*</span></label>
+          <input class="input" type="password" placeholder="请输入密码">
+        </div>
+        <div>
+          <label class="field-label">昵称</label>
+          <input class="input" placeholder="选填">
+        </div>
+        <button class="submit">注册</button>
+      </form>
+      <p class="switch">已有账号？<a href="javascript:void(0)" data-go="login" style="cursor:pointer">立即登录</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 法律咨询 v2 ══════════ -->
+<section data-page="chat">
+  <div class="chat-shell-v2">
+    <aside class="chat-side-v2">
+      <div class="top">
+        <div class="search">
+          <svg class="ic" width="14" height="14" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input placeholder="搜索会话">
+        </div>
+        <button class="newbtn">＋ 新建对话</button>
+      </div>
+      <div class="sess-groups">
+        <div class="sess-group-cap">今天</div>
+        <div class="sess-item sel"><span class="t">租房漏水退租押金咨询</span><span class="time">14:20</span><button class="del">✕</button></div>
+        <div class="sess-item"><span class="t">公司拖欠货款起诉流程</span><span class="time">09:47</span><button class="del">✕</button></div>
+        <div class="sess-group-cap">7 天内</div>
+        <div class="sess-item"><span class="t">劳动仲裁申请书怎么写</span><span class="time">12-14</span><button class="del">✕</button></div>
+        <div class="sess-item"><span class="t">交通事故责任划分咨询</span><span class="time">12-13</span><button class="del">✕</button></div>
+        <div class="sess-item"><span class="t">遗产继承公证问题</span><span class="time">12-11</span><button class="del">✕</button></div>
+      </div>
+    </aside>
+
+    <div class="chat-main-v2">
+      <div class="chat-scroll-v2">
+        <!-- 新会话：中央大输入框 -->
+        <div data-states="empty" class="chat-empty-v2 cur">
+          <div class="greet">您好，我是您的 AI 法律助手</div>
+          <div class="hint">描述你遇到的问题，我会给出带法律依据的分析</div>
+          <div class="askbox small">
+            <svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input placeholder="描述你的法律问题…">
+            <button class="btn-gold" style="padding:9px 20px" data-state-jump="conversation">发送</button>
+          </div>
+          <div class="chips-cap">试试这些常见问题</div>
+          <div class="quick-chips">
+            <button class="qchip">租房漏水，房东不维修怎么办</button>
+            <button class="qchip">离职时公司拖欠工资如何维权</button>
+            <button class="qchip">买卖合同纠纷起诉流程</button>
+            <button class="qchip">交通事故赔偿标准是什么</button>
+            <button class="qchip">离婚财产怎么分割</button>
+            <button class="qchip">借出去的钱不还怎么办</button>
+          </div>
+        </div>
+
+        <!-- 对话中 -->
+        <div data-states="conversation" style="display:none">
+          <div class="msglist-v2">
+            <div class="msg-v2 user">
+              <div class="avatar-v2 me">我</div>
+              <div class="msgbody-v2"><div class="bubble-v2 user">我和房东签了一年的租房合同，住了三个月发现房屋漏水严重，房东一直不维修，我想退租并要回押金，怎么办？<span class="ref-inline">[1]</span></div></div>
+            </div>
+            <div class="msg-v2">
+              <div class="avatar-v2 ai">AI</div>
+              <div class="msgbody-v2">
+                <div class="bubble-v2 ai markdown-body">
+                  <p><strong>一、你有权要求维修或解除合同</strong></p>
+                  <p>依据《民法典》第七百一十二条<span class="ref-inline">[1]</span>，出租人应当履行租赁物的维修义务；第七百一十三条同时规定，出租人不履行维修义务的，承租人可以自行维修，维修费用由出租人负担。</p>
+                  <p><strong>二、关于退租与押金</strong></p>
+                  <ul>
+                    <li>漏水严重影响居住的，可依据第七百二十四条主张解除合同<span class="ref-inline">[1]</span>；</li>
+                    <li>解除合同后，房东应当退还押金及剩余租金；</li>
+                    <li>建议先<strong>书面催告</strong>房东并保留证据（照片、聊天记录），再协商退租。</li>
+                  </ul>
+                  <p>如房东拒不配合，可向房屋所在地法院起诉，要求解除合同并返还押金。类似案件中，法院对催告后解除合同的诉请普遍予以支持<span class="ref-inline">[2]</span>。</p>
+                </div>
+                <div class="msg-actions">
+                  <button class="icon-btn"><svg class="ic" width="13" height="13" viewBox="0 0 24 24"><path d="M8 8h10v12H8zM6 16H4V4h10v2"/></svg>复制</button>
+                  <button class="icon-btn"><svg class="ic" width="13" height="13" viewBox="0 0 24 24"><path d="M4 4v6h6M20 20v-6h-6M20 9a8 8 0 00-15-3M4 15a8 8 0 0015 3"/></svg>重新生成</button>
+                  <button class="icon-btn">👍 有帮助</button>
+                  <button class="icon-btn">👎</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 流式生成中 -->
+        <div data-states="streaming" style="display:none">
+          <div class="msglist-v2">
+            <div class="msg-v2 user">
+              <div class="avatar-v2 me">我</div>
+              <div class="msgbody-v2"><div class="bubble-v2 user">如果房东拒不退还押金，起诉流程是怎样的？</div></div>
+            </div>
+            <div class="msg-v2">
+              <div class="avatar-v2 ai">AI</div>
+              <div class="msgbody-v2">
+                <div class="bubble-v2 ai markdown-body">
+                  <p><strong>一、起诉前的准备</strong></p>
+                  <ul>
+                    <li>准备起诉状：写明原被告信息、诉讼请求（退还押金 ×× 元）、事实与理由；</li>
+                    <li>收集证据：租赁合同、押金收据、催告记录、房屋现状照片；</li>
+                  </ul>
+                  <p><strong>二、立案与开庭</strong></p>
+                  <p>向房屋所在地基层人民法院递交材料，符合立案条件的，法院七日内立案并通知<span class="cursor"></span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 发送失败 -->
+        <div data-states="error" style="display:none">
+          <div class="msglist-v2">
+            <div class="msg-v2 user">
+              <div class="avatar-v2 me">我</div>
+              <div class="msgbody-v2"><div class="bubble-v2 user">物业费纠纷可以拒交吗？</div></div>
+            </div>
+            <div class="msg-v2">
+              <div class="avatar-v2 ai">AI</div>
+              <div class="msgbody-v2">
+                <div class="bubble-v2 ai" style="color:var(--text-secondary)">抱歉，消息发送失败，请重试。</div>
+                <div class="msg-actions"><button class="icon-btn">↻ 重新发送</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-inputbar-v2">
+        <div class="bar">
+          <textarea class="textarea" rows="1" placeholder="输入您的法律问题..."></textarea>
+          <button class="send">发送</button>
+        </div>
+        <div class="foot">AI 回答仅供参考，重要决策请咨询执业律师 · Enter 发送，Shift+Enter 换行</div>
+      </div>
+    </div>
+
+    <!-- 宽屏引用侧栏 -->
+    <aside class="cite-panel">
+      <div class="head">本页引用 <span class="cnt">5</span></div>
+      <div class="list">
+        <div class="cite-item"><span class="kind law">法条</span><div class="tt">《民法典》第七百一十二条</div><div class="sn">出租人应当履行租赁物的维修义务…</div></div>
+        <div class="cite-item"><span class="kind law">法条</span><div class="tt">《民法典》第七百一十三条</div><div class="sn">出租人不履行维修义务的，承租人可自行维修…</div></div>
+        <div class="cite-item"><span class="kind law">法条</span><div class="tt">《民法典》第七百二十四条</div><div class="sn">租赁物危及安全健康的，承租人可解除合同</div></div>
+        <div class="cite-item"><span class="kind case">类案</span><div class="tt">张某诉某房地产公司租赁合同纠纷案</div><div class="sn">(2021)京01民终1234号 · 相似度 92%</div></div>
+        <div class="cite-item"><span class="kind case">类案</span><div class="tt">李某与王某房屋租赁纠纷再审裁定</div><div class="sn">(2022)沪01民申456号 · 相似度 87%</div></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ══════════ 案例检索 v2 ══════════ -->
+<section data-page="cases">
+  <div class="cases-v2">
+    <div class="search-hero">
+      <div class="big-search">
+        <input class="input" value="房屋租赁 押金 退还" placeholder="输入案由、关键词或完整案情描述…">
+        <button class="btn-gold">检 索</button>
+      </div>
+      <div class="hot-row">
+        热门搜索：
+        <button class="hot">租房押金退还</button>
+        <button class="hot">拖欠工资 劳动仲裁</button>
+        <button class="hot">买卖合同违约金</button>
+        <button class="hot">交通事故 全责赔偿</button>
+        <button class="hot">民间借贷 利率上限</button>
+      </div>
+    </div>
+
+    <!-- 初始态：只有搜索区 -->
+    <div data-states="initial" class="empty-v2 cur">
+      <div class="em">🔍</div>
+      <p>支持案由、关键词组合搜索，也可以直接粘贴一段案情描述</p>
+    </div>
+
+    <!-- 结果态：左筛选 + AI 摘要 + 列表 -->
+    <div data-states="results" style="display:none">
+      <div class="cases-layout">
+        <div class="filter-rail">
+          <div class="cap">筛选条件 <span class="reset">重置</span></div>
+          <div class="fgroup">
+            <div class="gt">案件类型</div>
+            <label><input type="checkbox" checked> 民事</label>
+            <label><input type="checkbox"> 刑事</label>
+            <label><input type="checkbox"> 行政</label>
+            <label><input type="checkbox"> 劳动争议</label>
+          </div>
+          <div class="fgroup">
+            <div class="gt">法院层级</div>
+            <label><input type="radio" name="ct" checked> 全部</label>
+            <label><input type="radio" name="ct"> 最高人民法院</label>
+            <label><input type="radio" name="ct"> 高级人民法院</label>
+            <label><input type="radio" name="ct" checked> 中级人民法院</label>
+            <label><input type="radio" name="ct"> 基层人民法院</label>
+          </div>
+          <div class="fgroup">
+            <div class="gt">裁判年份</div>
+            <label><input type="checkbox" checked> 2023 年后</label>
+            <label><input type="checkbox"> 2020–2022</label>
+            <label><input type="checkbox"> 2020 年前</label>
+          </div>
+          <div class="fgroup">
+            <div class="gt">地域</div>
+            <label><input type="checkbox" checked> 北京</label>
+            <label><input type="checkbox"> 上海</label>
+            <label><input type="checkbox"> 广东</label>
+          </div>
+        </div>
+
+        <div>
+          <div class="results-head">
+            <div class="sort-tabs">
+              <button class="tab on">按相关度</button>
+              <button class="tab">按裁判日期</button>
+            </div>
+            <div class="total">共 238 条结果</div>
+          </div>
+
+          <div class="ai-summary">
+            <div class="cap">✦ AI 类案摘要</div>
+            <p>检索到的类案中，法院普遍认可：出租人经承租人多次催告仍不履行维修义务、漏水影响正常居住的，承租人有权解除合同并要求全额退还押金；<b>238 条类案中 82% 的判决支持了承租人的押金返还请求</b>，争议焦点主要集中在催告证据的留存。</p>
+            <div class="meta">基于 238 条检索结果由 AI 生成 · 仅供参考</div>
+          </div>
+
+          <div class="case-card" data-state-jump="detail">
+            <div class="top">
+              <h3>张某诉某房地产开发有限公司房屋租赁合同纠纷案——承租人有权主张退还押金</h3>
+              <span class="rel">相关 92%</span>
+            </div>
+            <div class="meta">
+              <span class="mono">案号：(2021)京01民终1234号</span>
+              <span>北京市第一中级人民法院</span>
+              <span>2021-09-15</span>
+            </div>
+            <div class="sum">法院经审理认为，出租人在租赁期间负有维修义务，经承租人多次催告仍不履行，房屋漏水已影响正常居住使用，承租人解除合同并要求返还押金的诉讼请求于法有据…</div>
+            <div class="laws"><span class="law-chip">《民法典》第712条</span><span class="law-chip">《民法典》第724条</span></div>
+          </div>
+
+          <div class="case-card">
+            <div class="top">
+              <h3>李某与王某房屋租赁合同纠纷再审审查民事裁定书</h3>
+              <span class="rel">相关 87%</span>
+            </div>
+            <div class="meta">
+              <span class="mono">案号：(2022)沪01民申456号</span>
+              <span>上海市第一中级人民法院</span>
+              <span>2022-03-08</span>
+            </div>
+            <div class="sum">再审申请人主张被申请人未及时维修漏水房屋导致其提前退租，原审判决支持返还押金并无不当，裁定驳回再审申请…</div>
+            <div class="laws"><span class="law-chip">《民法典》第713条</span></div>
+          </div>
+
+          <div class="case-card">
+            <div class="top">
+              <h3>陈某与某物业管理有限公司租赁合同纠纷二审民事判决书</h3>
+              <span class="rel">相关 81%</span>
+            </div>
+            <div class="meta">
+              <span class="mono">案号：(2023)粤03民终789号</span>
+              <span>深圳市中级人民法院</span>
+              <span>2023-05-22</span>
+            </div>
+            <div class="sum">涉案商铺因渗漏无法正常经营，承租人依约解除合同，二审维持一审关于出租人返还押金并赔偿装修损失的判项…</div>
+            <div class="laws"><span class="law-chip">《民法典》第712条</span><span class="law-chip">《民法典》第563条</span></div>
+          </div>
+
+          <div class="pager-v2">
+            <button disabled>上一页</button>
+            <span class="pg">第 1 / 24 页</span>
+            <button>下一页</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 空结果 -->
+    <div data-states="empty" style="display:none">
+      <div class="empty-v2">
+        <div class="em">🔍</div>
+        <p>未找到相关案例，试试减少筛选条件或换个关键词</p>
+        <button class="btn-primary">清空筛选条件</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 详情抽屉 -->
+  <div data-states="detail" class="overlay drawer-wrap" style="display:none">
+    <div class="drawer">
+      <div class="head">
+        <h3>张某诉某房地产开发有限公司房屋租赁合同纠纷案</h3>
+        <button class="x">✕</button>
+      </div>
+      <div class="meta-grid">
+        <div><div class="k">案号</div><div class="v mono">(2021)京01民终1234号</div></div>
+        <div><div class="k">审理法院</div><div class="v">北京市第一中级人民法院</div></div>
+        <div><div class="k">裁判日期</div><div class="v">2021-09-15</div></div>
+        <div><div class="k">案件类型</div><div class="v">民事 · 房屋租赁合同纠纷</div></div>
+      </div>
+      <div class="sec">
+        <div class="k">裁判要旨</div>
+        <div class="v">出租人在租赁期间负有维修义务，经承租人多次催告仍不履行，房屋漏水已影响正常居住使用，承租人有权解除合同并要求返还押金及剩余租金。</div>
+      </div>
+      <div class="sec">
+        <div class="k">引用法条</div>
+        <div>
+          <span class="law-chip">《民法典》第七百一十二条</span>
+          <span class="law-chip">《民法典》第七百一十三条</span>
+          <span class="law-chip">《民法典》第七百二十四条</span>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="k">裁判文书全文</div>
+        <div class="v pre">上诉人张某因与被上诉人某房地产开发有限公司房屋租赁合同纠纷一案，不服一审法院判决，向本院提起上诉…本院经审理认为：一审判决认定事实清楚，适用法律正确，应予维持。依照《中华人民共和国民事诉讼法》第一百七十条第一款第一项规定，判决如下：驳回上诉，维持原判。本判决为终审判决。</div>
+      </div>
+      <button class="btn-primary" style="width:100%">检索同类案例</button>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 文书生成 v2 ══════════ -->
+<section data-page="documents">
+  <div class="doc-v2">
+    <div class="doc-form-v2">
+      <div>
+        <label class="field-label">① 选择文书类型</label>
+        <div class="type-grid">
+          <div class="type-card sel"><svg class="ic" width="20" height="20" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><span class="nm">民事起诉状</span></div>
+          <div class="type-card"><svg class="ic" width="20" height="20" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><span class="nm">民事答辩状</span></div>
+          <div class="type-card"><svg class="ic" width="20" height="20" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><span class="nm">仲裁申请书</span></div>
+          <div class="type-card"><svg class="ic" width="20" height="20" viewBox="0 0 24 24"><path d="M3 8l9 6 9-6M3 8v10a2 2 0 002 2h14a2 2 0 002-2V8M3 8l2-4h14l2 4"/></svg><span class="nm">律师函</span></div>
+          <div class="type-card"><svg class="ic" width="20" height="20" viewBox="0 0 24 24"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg><span class="nm">租赁合同</span></div>
+          <div class="type-card"><svg class="ic" width="20" height="20" viewBox="0 0 24 24"><path d="M12 4v16m8-9l-8-8-8 8"/></svg><span class="nm">更多类型</span></div>
+        </div>
+      </div>
+      <div>
+        <label class="field-label">② 描述你的需求</label>
+        <textarea class="textarea" rows="6" style="background:var(--bg-secondary)">我要起诉某公司拖欠货款。2024年3月我与该公司签订购销合同，约定货到付款，我已按约交付货物，但对方以资金紧张为由拖欠货款 28 万元至今，多次催要未果。</textarea>
+      </div>
+      <div>
+        <label class="field-label">③ 补充关键信息（选填）</label>
+        <div class="kv-rows">
+          <div class="kv-row"><input class="input" value="原告"><input class="input" value="张三"><button class="rm">✕</button></div>
+          <div class="kv-row"><input class="input" value="被告"><input class="input" value="李四公司"><button class="rm">✕</button></div>
+          <div class="kv-row"><input class="input" value="案由"><input class="input" value="买卖合同纠纷"><button class="rm">✕</button></div>
+        </div>
+        <button class="kv-add" style="margin-top:8px">＋ 添加一项信息</button>
+      </div>
+      <div class="err-banner pv-hide" id="docErrV2">生成失败，请重试。可能是 AI 服务暂时不可用，请稍后再试。</div>
+      <button class="btn-gold" id="docBtnV2">生成文书</button>
+    </div>
+
+    <div class="doc-right">
+      <div class="paper-toolbar">
+        <span class="nm">民事起诉状</span>
+        <div class="tools">
+          <span class="wc">1,286 字</span>
+          <button>⧉ 复制</button>
+          <button>⭳ 导出 Word</button>
+        </div>
+      </div>
+
+      <!-- 空态 -->
+      <div data-states="idle" class="paper-body cur">
+        <div class="doc-empty-v2" style="min-height:480px">
+          <div class="em">📄</div>
+          <p>选择类型、描述需求后，点击"生成文书"</p>
+          <p style="font-size:12px;color:var(--text-muted)">右侧将以 A4 纸面样式实时预览，支持复制与导出</p>
+        </div>
+      </div>
+
+      <!-- 生成中 / 完成：A4 纸面 -->
+      <div data-states="streaming done" style="display:none">
+        <div class="paper-body">
+          <div class="paper" id="paperBody">
+            <div class="p-title">民事起诉状</div>
+            <div class="p-meta">原告：张三，男，19××年×月×日出生，汉族，住××市××区××路××号。<br>被告：李四公司，住所地××市××区××路××号，法定代表人李四。</div>
+            <div class="p-para p-sec">诉讼请求：</div>
+            <div class="p-para">一、判令被告立即支付所欠货款人民币 280,000 元；</div>
+            <div class="p-para">二、判令被告支付逾期付款利息（自 2024 年 4 月 15 日起按全国银行间同业拆借中心公布的贷款市场报价利率计算至实际清偿之日）；</div>
+            <div class="p-para">三、本案诉讼费用由被告承担。</div>
+            <div class="p-para p-sec">事实与理由：</div>
+            <div class="p-para">2024 年 3 月×日，原告与被告签订《购销合同》，约定原告向被告供应××货物一批，货到付款。原告已于 2024 年 4 月 10 日按约交付全部货物，被告验收合格并出具收货确认单。经原告多次催要，被告以资金紧张为由拖延支付，至今尚欠货款 280,000 元。<span class="cursor pv-stream-cur"></span></div>
+            <div class="p-para pv-stream-tail">被告的行为已构成违约，依据《中华人民共和国民法典》第五百七十九条之规定，特向贵院提起诉讼，请求依法判如所请。</div>
+            <div class="p-meta" style="margin-top:24px;text-align:right">此致<br>××市××区人民法院<br><br>具状人：张三<br>2024 年 × 月 × 日</div>
+          </div>
+        </div>
+        <div class="doc-refs-v2">
+          <div class="cap">参考来源（2）</div>
+          <div class="item"><span class="n">1</span><div><b>《中华人民共和国民法典》第五百七十九条</b>　当事人一方未支付价款、报酬、租金、利息，或者不履行其他金钱债务的，对方可以请求其支付…</div></div>
+          <div class="item"><span class="n">2</span><div><b>类案：某贸易公司与某建材公司买卖合同纠纷案</b>　货款支付期限约定不明时，以收货确认单日期作为逾期利息起算点…</div></div>
+        </div>
+      </div>
+
+      <!-- 错误 -->
+      <div data-states="error" style="display:none">
+        <div class="doc-empty-v2" style="min-height:480px">
+          <div class="em">⚠️</div>
+          <p style="color:var(--danger)">生成失败，请重试</p>
+          <p>可能是 AI 服务暂时不可用，请稍后再试</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+const STATE_LABELS = {
+  home: [['guest','未登录'],['user','已登录']],
+  chat: [['empty','新会话(大输入框)'],['conversation','对话+引用侧栏'],['streaming','流式生成中'],['error','发送失败']],
+  cases: [['initial','初始+热门搜索'],['results','结果+左筛选+AI摘要'],['empty','空结果'],['detail','详情抽屉']],
+  documents: [['idle','选择类型+表单'],['streaming','流式生成(A4预览)'],['done','完成+参考来源'],['error','生成失败']],
+  login: [['default','默认'],['error','错误提示']],
+  register: [['default','默认']],
+};
+const stateBtns = document.getElementById('pvStates');
+const stateLabel = document.getElementById('pvStateLabel');
+
+function setState(s) {
+  document.body.dataset.state = s;
+  const page = document.body.dataset.page;
+  const def = STATE_LABELS[page] || [];
+  stateLabel.textContent = def.find(x => x[0] === s)?.[1] || s;
+  document.querySelectorAll(`section[data-page="${page}"] [data-states]`).forEach(el => {
+    const show = (el.dataset.states || '').split(' ').includes(s);
+    el.classList.toggle('cur', show);
+    el.style.display = show ? 'block' : 'none';
+  });
+  if (page === 'chat') {
+    const streaming = s === 'streaming';
+    const box = document.querySelector('.chat-inputbar-v2 .textarea');
+    box.placeholder = streaming ? 'AI 正在回复...' : '输入您的法律问题...';
+    box.disabled = streaming;
+    document.querySelector('.chat-inputbar-v2 .send').style.display = streaming ? 'none' : '';
+    let stop = document.querySelector('.chat-inputbar-v2 .stop');
+    if (streaming && !stop) { stop = document.createElement('button'); stop.className = 'stop'; stop.textContent = '■ 停止'; document.querySelector('.chat-inputbar-v2 .bar').appendChild(stop); }
+    if (!streaming && stop) stop.remove();
+  }
+  if (page === 'documents') {
+    const streaming = s === 'streaming';
+    const btn = document.getElementById('docBtnV2');
+    btn.innerHTML = streaming ? '<span class="spinner"></span>&nbsp;生成中...' : '生成文书';
+    btn.disabled = streaming;
+    document.getElementById('docErrV2').classList.toggle('pv-hide', s !== 'error');
+    const cur = document.getElementById('paperBody').querySelector('.pv-stream-cur');
+    if (cur) cur.style.display = (s === 'streaming' || s === 'done') ? '' : 'none';
+    const tail = document.getElementById('paperBody').querySelector('.pv-stream-tail');
+    if (tail) tail.style.opacity = s === 'streaming' ? '.35' : '1';
+  }
+  if (page === 'login') {
+    document.querySelector('.pv-login-err').classList.toggle('pv-hide', s !== 'error');
+  }
+  renderAuthZone(); renderNav();
+}
+function go(p, s) {
+  document.body.dataset.page = p;
+  document.querySelectorAll('#pvPages .pv-btn').forEach(b => b.classList.toggle('on', b.dataset.go === p));
+  const def = STATE_LABELS[p] || [];
+  stateBtns.innerHTML = def.length ? '<span class="pv-tag">状态</span>' + def.map(([k, lbl]) => `<button class="pv-btn" data-st="${k}">${lbl}</button>`).join('') : '';
+  stateBtns.querySelectorAll('.pv-btn').forEach(b => b.addEventListener('click', () => setState(b.dataset.st)));
+  setState(s || def[0]?.[0] || 'default');
+  window.scrollTo(0, 0);
+}
+document.getElementById('pvPages').addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go);
+});
+stateBtns.addEventListener('click', e => {
+  const b = e.target.closest('[data-st]'); if (b) setState(b.dataset.st);
+});
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
+  const j = e.target.closest('[data-state-jump]'); if (j) setState(j.dataset.stateJump);
+});
+function renderAuthZone() {
+  const page = document.body.dataset.page;
+  const z = document.getElementById('authzone');
+  const loggedIn = ['chat','documents'].includes(page) || (page === 'home' && document.body.dataset.state === 'user');
+  z.innerHTML = loggedIn
+    ? `<span class="nick">张律师</span><button class="btn-outline-sm">退出</button>`
+    : `<a class="btn-outline-sm" href="javascript:void(0)" data-go="login">登录</a><a class="btn-primary-sm" href="javascript:void(0)" data-go="register">注册</a>`;
+}
+function renderNav() {
+  const page = document.body.dataset.page;
+  document.querySelectorAll('.mainnav a').forEach(a => a.classList.toggle('active', a.dataset.nav === page));
+}
+const [hPage, hState, hMode] = (location.hash || '').replace('#','').split('/');
+if (hMode && hMode.includes('clean')) document.body.classList.add('clean');
+go(hPage || 'home', hState);
+</script>
+</body>
+</html>

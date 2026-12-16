@@ -23,10 +23,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.config import settings
+from app.config import settings, assert_secret_key_configured
 from app.db.database import init_db,close_db
 from app.rag.vector_store import init_vector_store
 from app.llm.checkpointer import init_checkpointer,close_checkpointer
+
+# 密钥仍是示例值时不启动：否则任何人都能伪造登录凭证
+assert_secret_key_configured()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

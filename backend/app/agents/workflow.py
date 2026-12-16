@@ -1,5 +1,4 @@
 """LangGraph 工作流编排 — 定义 Agent 之间的协作流程"""
-import json
 from typing import TypedDict,Annotated
 from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.memory import MemorySaver
@@ -8,7 +7,7 @@ from langgraph.graph.message import add_messages
 from langgraph.config import get_stream_writer
 
 from app.agents.intent_agent import IntentAgent
-from app.agents.qa_agent import QAAgent
+from app.agents.qa_agent import QAAgent, RESET_STREAM
 from app.agents.document_agent import DocumentAgent
 from app.agents.retriever_agent import RetrievalAgent
 from app.agents.reflection_agent import ReflectionAgent
@@ -35,6 +34,8 @@ class LegalMindWorkflow:
 
     # 质检不合格时最多重新生成次数，超过则接受当前答案，防止死循环
     MAX_REFLECTION_RETRIES = 2
+    # 文书分支带入最近几轮对话：支持「把被告改成王五」这类基于上一份文书的多轮修改
+    DIALOGUE_TURNS = 2
 
     def __init__(self):
         self.intent_agent = IntentAgent()
@@ -84,15 +85,40 @@ class LegalMindWorkflow:
 
     async def _intent_node(self,state:AgentState) ->dict:
         intent = await self.intent_agent.recognize(state.get("query"))
-        update = {"intent":intent, "reflection_feedback":"", "reflection_count":0}
+        update = {
+            "intent":intent,
+            "reflection_feedback":"",
+            "reflection_count":0,
+            # 回答与引用同样每轮清空：checkpoint 会跨轮保留 state，
+            # 否则 search 分支会被上一轮的 response 挡住（_output_node 误判「已有回答」），
+            # 把旧回答原样重复输出、检索结果不展示、sources 也是旧的
+            "response":"",
+            "sources":[],
+        }
         # 文书意图：抽取文书类型与参数写入状态，
         # 否则 _document_node 永远拿到默认值「起诉状」，与用户要的文书类型不符
         if intent == "document":
-            info = await self.document_agent.extract_document_info(state.get("query", ""))
+            info = await self.document_agent.extract_document_info(
+                state.get("query", ""), history=self._recent_dialogue(state)
+            )
             update["document_type"] = info["document_type"]
             update["document_params"] = info["params"]
         # 每轮重置质检状态，避免 checkpoint 跨轮残留上一轮的反馈/计数
         return update
+
+    @staticmethod
+    def _recent_dialogue(state: AgentState) -> str:
+        """当前问题之前的最近几轮对话（纯文本），供文书分支参考；不含本轮问题。
+
+        messages 的最后一条就是本轮的用户提问，这里只取它之前的。
+        """
+        earlier = list(state.get('messages') or [])[:-1]
+        lines = []
+        for message in earlier[-LegalMindWorkflow.DIALOGUE_TURNS * 2:]:
+            role = '用户' if getattr(message, 'type', '') == 'human' else '助手'
+            content = message.content if isinstance(message.content, str) else str(message.content)
+            lines.append(f'{role}：{content[:1500]}')   # 单条截断，上一份文书全文不必整段带入
+        return "\n".join(lines)
     
     async def _retrieval_node(self,state:AgentState) ->dict:
         if self.retrieval_agent is None:
@@ -116,6 +142,12 @@ class LegalMindWorkflow:
 
         full_text = ''
         async for chunk in self.qa_agent.stream_answer(messages, feedback=feedback):
+            if chunk is RESET_STREAM:
+                # 模型决定调用工具：刚才流出的只是过渡语（如「我先查一下案例」），
+                # 通知前端清空，后端同步丢弃，避免它残留在回答开头或逐轮重复
+                writer({"reset": True})
+                full_text = ''
+                continue
             content = chunk.content or ''
             full_text += content
             if content:
@@ -145,6 +177,7 @@ class LegalMindWorkflow:
             query=query,
             references=references,
             feedback=feedback,
+            history=self._recent_dialogue(state),
         ):
             content = chunk.content or ""
             full_text += content
@@ -154,6 +187,28 @@ class LegalMindWorkflow:
             "response": full_text,
             "sources": [],
         }
+
+    @staticmethod
+    def _format_cases(cases: list) -> str:
+        """把检索到的案例整理成用户可读的 Markdown 列表（不带全文）。"""
+        if not cases:
+            return ("没有找到与这个问题相关的案例。"
+                    "可以换个关键词，或者把情况描述得更具体一些再试。")
+        lines = [f"为你找到 {len(cases)} 个相关案例："]
+        for i, case in enumerate(cases, 1):
+            lines.append("")
+            lines.append(f"**{i}. {case.get('title') or '无标题案例'}**")
+            for label, key in (("案号", "case_number"), ("法院", "court"), ("裁判日期", "judgment_date")):
+                if case.get(key):
+                    lines.append(f"- {label}：{case[key]}")
+            if case.get('summary'):
+                lines.append(f"- 裁判要旨：{case['summary']}")
+            laws = case.get('laws')
+            if laws:
+                # laws 入库时是列表，也兼容个别来源存成字符串的情况
+                law_text = "、".join(str(x) for x in laws) if isinstance(laws, (list, tuple)) else str(laws)
+                lines.append(f"- 引用法条：{law_text}")
+        return "\n".join(lines)
 
     async def _reflection_node(self, state: AgentState) -> dict:
         """质检（反思）节点：检查生成结果，决定通过 / 回生成节点重试"""
@@ -180,14 +235,9 @@ class LegalMindWorkflow:
 
         if state.get("intent") == "search" and not state.get("response"):
             cases = state.get("retrieved_cases", [])
-            # 只保留摘要字段（去掉 content 全文）：
-            # 全文 JSON 直接推给用户会刷屏，整段写进对话历史还会撑爆下一轮的上下文
-            compact = [
-                {k: case.get(k) for k in ("id", "title", "case_number", "court",
-                                          "judgment_date", "summary", "laws", "score")}
-                for case in cases
-            ]
-            text = json.dumps(compact, ensure_ascii=False, indent=2)
+            # 整理成可读的列表再输出：直接推 JSON 给用户没法看，
+            # 而案例全文写进对话历史还会撑爆下一轮的上下文
+            text = self._format_cases(cases)
             writer({"content": text})  # 一次性输出检索结果
             return {
                 "messages": [AIMessage(content=text)],

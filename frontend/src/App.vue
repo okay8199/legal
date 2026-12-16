@@ -7,7 +7,7 @@ const auth = useAuthStore()
 <template>
   <div class="min-h-screen" :style="{ backgroundColor: 'var(--bg)' }">
     <!-- 顶部导航栏 -->
-    <header class="border-b sticky top-0 z-50 backdrop-blur-sm" :style="{ backgroundColor: 'rgba(255,255,255,0.92)', borderColor: 'var(--border)' }">
+    <header class="app-header-bg border-b sticky top-0 z-50 backdrop-blur-sm" :style="{ borderColor: 'var(--border)' }">
       <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
         <router-link to="/" class="flex items-center gap-2 no-underline font-semibold text-lg" :style="{ color: 'var(--text)' }">
           <span class="w-8 h-8 rounded-lg flex items-center justify-center text-white" :style="{ backgroundColor: 'var(--primary)' }">法</span>
@@ -16,7 +16,7 @@ const auth = useAuthStore()
           <span class="hidden sm:inline-block text-xs font-normal tracking-wider uppercase" :style="{ color: 'var(--accent)' }">AI Legal</span>
         </router-link>
 
-        <nav class="hidden md:flex items-center gap-1">
+        <nav class="mainnav hidden md:flex items-center gap-1">
           <router-link to="/chat" class="no-underline text-sm px-3 py-1.5 rounded-md transition-colors hover:opacity-80" :style="{ color: 'var(--text-secondary)' }">法律咨询</router-link>
           <router-link to="/documents" class="no-underline text-sm px-3 py-1.5 rounded-md transition-colors hover:opacity-80" :style="{ color: 'var(--text-secondary)' }">文书生成</router-link>
           <router-link to="/cases" class="no-underline text-sm px-3 py-1.5 rounded-md transition-colors hover:opacity-80" :style="{ color: 'var(--text-secondary)' }">案例检索</router-link>

@@ -24,15 +24,20 @@ class DocumentAgent:
     def __init__(self):
         self.llm = get_llm()
 
-    async def extract_document_info(self, query: str) -> Dict:
+    async def extract_document_info(self, query: str, history: str = "") -> Dict:
         '''
         意图为 document 时，从用户需求中抽取文书类型与参数
         （由工作流的意图节点调用，写入 state 的 document_type / document_params）
+
+        history 是当前问题之前的最近几轮对话：用户说「把被告改成王五」时，
+        文书类型和其余参数都要从上一份文书里带过来，只看当前这句话会全部丢失
         '''
         try:
             prompt = ChatPromptTemplate.from_template(DOCUMENT_INFO_PROMPT)
             chain = prompt | self.llm | StrOutputParser()
-            raw = (await chain.ainvoke({'query': query})).strip()
+            raw = (await chain.ainvoke(
+                {'query': query, 'history': history or '（无）'}
+            )).strip()
             # 模型可能用 markdown 代码围栏或说明文字包裹 JSON，只取花括号部分
             start, end = raw.find('{'), raw.rfind('}')
             if start != -1 and end > start:
@@ -57,13 +62,14 @@ class DocumentAgent:
             return {'document_type': '起诉状', 'params': {}}
 
 
-    def _build_chain(self,document_type:str,params:dict,query:str,references:Dict,feedback:str=None):
+    def _build_chain(self,document_type:str,params:dict,query:str,references:Dict,
+                     feedback:str=None,history:str=""):
         template_key=self.DOCUMENT_TYPES.get(document_type,'civil_complaint')
         template=DOCUMENT_TEMPLATES.get(template_key,'')
 
         # 用户输入里的 {xx} 会被 ChatPromptTemplate 当成模板变量，
         # 先转义成 {{xx}}，格式化后原样还原为 {xx}
-        user_prompt=self.build_user_prompt(document_type,params,query,references,template,feedback)
+        user_prompt=self.build_user_prompt(document_type,params,query,references,template,feedback,history)
         user_prompt=user_prompt.replace('{','{{').replace('}','}}')
 
         prompt=ChatPromptTemplate.from_messages([
@@ -82,7 +88,8 @@ class DocumentAgent:
             params:Dict,
             query:str,
             references:List[Dict]=None,
-            feedback:str=None
+            feedback:str=None,
+            history:str=""
     )->Dict:
         '''
         生成法律文档
@@ -92,12 +99,13 @@ class DocumentAgent:
             query (str): 查询文本
             references (List[Dict], optional): 参考文档列表。默认为None
             feedback (str, optional): 质检反馈，用于重新生成时改进
+            history (str, optional): 当前问题之前的最近几轮对话
         返回
             生成的文书内容
 
         '''
 
-        chain =self._build_chain(document_type,params,query,references,feedback) | StrOutputParser()
+        chain =self._build_chain(document_type,params,query,references,feedback,history) | StrOutputParser()
 
         content=await chain.ainvoke({})
 
@@ -114,8 +122,9 @@ class DocumentAgent:
                 params:Dict,
                 query:str,
                 references:List[Dict]=None,
-                feedback:str=None
-    ):
+                feedback:str=None,
+                history:str=""
+        ):
             '''
             生成法律文档
             参数
@@ -124,24 +133,28 @@ class DocumentAgent:
                 query (str): 查询文本
                 references (List[Dict], optional): 参考文档列表。默认为None
                 feedback (str, optional): 质检反馈，用于重新生成时改进
+                history (str, optional): 当前问题之前的最近几轮对话
             返回
                 生成的文书内容
 
             '''
             '''---------流式输出------------'''
-            chain =self._build_chain(document_type,params,query,references,feedback)
+            chain =self._build_chain(document_type,params,query,references,feedback,history)
             async for chunk in chain.astream({}):
                 yield chunk
 
     def build_user_prompt(self,document_type:str,params:Dict,
                           query:str,references:List[Dict],
-                          template:str,feedback:str=None):
+                          template:str,feedback:str=None,history:str=""):
         '''----------生成用户提示词-------------'''
         prompt_parts=[
             f'帮我生成一份{document_type},',
             f'\n用户需求:{query}',
-            f'\n文书参数：'
         ]
+        if history:
+            # 多轮修改时沿用之前给过的信息：本次需求没提到的内容以此为准
+            prompt_parts.append(f'\n最近的对话（其中可能已有此前生成过的文书，本次没提到的信息请沿用）：\n{history}')
+        prompt_parts.append('\n文书参数：')
         for k,v in params.items():
             prompt_parts.append(f'{k}:{v}')
 

@@ -27,16 +27,19 @@ class CaseDetail(BaseModel):
 @router.get('/search')
 async def search_cases_get(
     q: str = Query(..., description="搜索关键词"),
-court: Optional[str] = Query(None, description="法院"),
-case_type: Optional[str] = Query(None, description="案件类型"),
-limit: int = Query(10, ge=1, le=100)):
+    court: Optional[str] = Query(None, description="法院（全名或层级名，如中级人民法院）"),
+    case_type: Optional[str] = Query(None, description="案件类型"),
+    limit: int = Query(10, ge=1, le=100),
+    offset: int = Query(0, ge=0, description="跳过的条数，配合 limit 翻页")):
     service=CaseService()
-    results=await service.search(query=q,
+    results,total=await service.search(query=q,
                                  court=court,
                                  case_type=case_type,
-                                 limit=limit
+                                 limit=limit,
+                                 offset=offset
                                  )
-    return {'cases':results,'total':len(results)}
+    # total 是满足条件的总数（不是本页条数），前端据此显示「共找到 N 条」和翻页
+    return {'cases':results,'total':total,'limit':limit,'offset':offset}
 
 
 

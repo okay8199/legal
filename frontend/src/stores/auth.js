@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import client from '../api/client'
+import { useChatStore } from './chat'
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem('token') || null)
@@ -15,6 +16,9 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = { username: resp.username, nickname: resp.nickname }
     localStorage.setItem('token', resp.access_token)
     localStorage.setItem('user', JSON.stringify(user.value))
+    // 登录成功（包括换账号）时清掉上一个账号留下的对话和会话 ID。
+    // 放在这里而不是退出时：登录过期被踢出（401）不经过 logout，只在退出时清会漏掉
+    useChatStore().reset()
   }
 
   async function login(loginData) {

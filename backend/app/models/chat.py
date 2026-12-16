@@ -22,6 +22,8 @@ class ChatMessageRecord(Model):
                                              on_delete=fields.CASCADE)
     role = fields.CharField(max_length=20)
     content = fields.TextField()
+    # 回答引用的案例（标题/案号/法院/日期）；老数据为空
+    sources = fields.JSONField(null=True, description='引用来源')
     created_at = fields.DatetimeField(auto_now_add=True)
 
     class Meta:

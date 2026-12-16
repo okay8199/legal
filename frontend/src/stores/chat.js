@@ -25,7 +25,8 @@ export const useChatStore = defineStore('chat', () => {
     currentSessionId.value = sessionId
     messages.value = []
     try {
-      messages.value = await getMessages(sessionId)
+      // 引用来源随历史一起恢复（后端存在每条 AI 消息上；老消息没有则为空）
+      messages.value = (await getMessages(sessionId)).map((m) => ({ ...m, sources: m.sources || [] }))
     } catch {
       // 静默处理
     }
@@ -34,6 +35,20 @@ export const useChatStore = defineStore('chat', () => {
   function newSession() {
     currentSessionId.value = null
     messages.value = []
+  }
+
+  /**
+   * 退出登录 / 切换账号时调用（见 stores/auth.js 的 saveAuth）。
+   * 不清的话：下一个账号进咨询页会看到上一个账号的对话，
+   * 发消息时还带着旧的会话 ID，被后端按「会话不存在」拒绝，一直提示发送失败。
+   */
+  function reset() {
+    abortController.value?.()
+    abortController.value = null
+    sessions.value = []
+    messages.value = []
+    currentSessionId.value = null
+    isStreaming.value = false
   }
 
   async function removeSession(sessionId) {
@@ -68,35 +83,39 @@ export const useChatStore = defineStore('chat', () => {
 
       for await (const chunk of stream) {
         if (chunk.done) break
+        // 通过数组索引取响应式对象再写回：流式期间若被重置 / 切换了会话，占位消息已不在列表里
+        const target = messages.value[aiIdx]
+        if (!target) break
         if (chunk.reset) {
           // 质检重生成：清空上一版答案，接收重生成后的第二版，避免两版拼接
-          messages.value[aiIdx].content = ''
+          target.content = ''
           continue
         }
         if (chunk.content !== undefined) {
-          messages.value[aiIdx].content += chunk.content  // 通过数组索引访问 Proxy，确保响应式更新
+          target.content += chunk.content
         }
         if (chunk.sources) {
-          messages.value[aiIdx].sources = chunk.sources
+          target.sources = chunk.sources
         }
         if (chunk.session_id) {
           currentSessionId.value = chunk.session_id
-          // 刷新会话列表
-          if (!sessions.value.find((s) => s.session_id === chunk.session_id)) {
-            await loadSessions()
-          }
         }
       }
     } catch (e) {
-      if (e.name !== 'AbortError') {
-        // 必须通过数组索引写回才能触发响应式更新（aiMsg 是 push 前的原始对象）
-        messages.value[aiIdx].content = '抱歉，消息发送失败，请重试。'
+      const target = messages.value[aiIdx]
+      if (target) {
+        if (e.name !== 'AbortError') {
+          target.content = '抱歉，消息发送失败，请重试。'
+        } else if (!target.content) {
+          // 还没收到内容就点了「停止」：界面显示说明文字，而不是一直闪光标
+          target.stopped = true
+        }
       }
     } finally {
       isStreaming.value = false
       abortController.value = null
-      // 流结束后再刷新一次会话列表：首轮消息此刻才入库，
-      // 侧边栏的「新对话」标题由此换成真实的会话标题
+      // 流结束后再刷新一次会话列表：会话记录和首轮消息此刻才入库，
+      // 侧边栏的「新对话」标题由此换成真实的会话标题；被中断的请求不会留下空会话
       if (currentSessionId.value) {
         await loadSessions()
       }
@@ -106,8 +125,10 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   function cancelStream() {
+    // 这里存的是 streamSendMessage 返回的 abort 函数本身（不是 AbortController 实例），直接调用。
+    // 原来写成 .abort() 会抛 TypeError，点「停止」没有任何反应
     if (abortController.value) {
-      abortController.value.abort()
+      abortController.value()
       abortController.value = null
       isStreaming.value = false
     }
@@ -122,6 +143,7 @@ export const useChatStore = defineStore('chat', () => {
     loadSessions,
     loadMessages,
     newSession,
+    reset,
     removeSession,
     sendMessage,
     cancelStream,

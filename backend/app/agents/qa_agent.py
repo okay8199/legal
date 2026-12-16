@@ -16,6 +16,9 @@ from app.llm.model_client import get_llm
 from app.llm.prompts import QA_SYSTEM_PROMPT
 from app.agents.tools import search_legal_cases, get_last_cases, reset_last_cases
 
+# stream_answer 产出的控制信号：通知调用方「刚才流出的文字只是工具调用前的过渡语，请丢弃」
+RESET_STREAM = object()
+
 
 class QAAgent:
     """法律问答 Agent：LLM 在 ReAct 循环中自主调用检索工具，生成带引用的专业回答。"""
@@ -24,6 +27,10 @@ class QAAgent:
     MAX_TOOL_STEPS = 8       # 硬上限：单次回答最多执行几轮工具（成本天花板）
     MAX_TOOL_FAILURES = 3    # 连续失败阈值：达到即放弃工具、降级回答
     TOOL_TIMEOUT = 120       # 单次工具调用的墙钟超时（秒）
+    HISTORY_WINDOW = 10      # 带给模型的历史对话条数
+    # 每轮开头先攒够这么多字再往外交付：工具调用前的过渡语通常只有一句，
+    # 攒着攒着就随工具调用一起丢弃，不会在页面上闪一下又消失
+    STREAM_HOLD_CHARS = 80
 
     def __init__(self):
         self.llm = get_llm()
@@ -31,8 +38,8 @@ class QAAgent:
         self.llm_with_tools = self.llm.bind_tools([search_legal_cases])
         self.tools_map = {"search_legal_cases": search_legal_cases}
 
-    def build_messages(self, messages: List[BaseMessage], feedback: str = None) -> List[BaseMessage]:
-        """组装 LLM 输入：system（人设 + 质检反馈）+ 最近 10 条对话历史。"""
+    def build_system_message(self, feedback: str = None) -> SystemMessage:
+        """人设 + （质检重生成时的）改进意见"""
         system_content = QA_SYSTEM_PROMPT
         if feedback:
             system_content += (
@@ -40,15 +47,29 @@ class QAAgent:
                 "你上一次的回答未通过质量检查，请务必据此改进后重新回答：\n"
                 f"{feedback}"
             )
-        recent_messages = list(messages)[-10:]
-        return [SystemMessage(content=system_content)] + recent_messages
+        return SystemMessage(content=system_content)
+
+    def build_messages(self, messages: List[BaseMessage], feedback: str = None) -> List[BaseMessage]:
+        """组装 LLM 输入：system（人设 + 质检反馈）+ 最近 10 条对话历史。"""
+        return [self.build_system_message(feedback)] + list(messages)[-self.HISTORY_WINDOW:]
+
+    def build_turn_messages(self, history: List[BaseMessage], turn_messages: List[BaseMessage],
+                            feedback: str = None) -> List[BaseMessage]:
+        """一轮工具循环内的完整输入：system + 已截断的历史 + 本轮全部工具往返。
+
+        截断只对「历史对话」做一次（里面只有用户/助手消息，按条截不会切坏配对）；
+        本轮的工具请求与结果必须整段保留——若把它们一起按 10 条截断，
+        窗口开头会出现失去上级请求的工具结果，用户当前的问题也会被挤出窗口。
+        """
+        return [self.build_system_message(feedback)] + list(history) + list(turn_messages)
 
     async def stream_answer(self, messages: List[BaseMessage] = None, feedback: str = None):
         """
         ReAct 循环 + 流式输出：
-        - 每一轮 astream 逐 token 输出，同时累积完整 AIMessage
+        - 每一轮 astream 逐 token 输出（开头先攒一小段），同时累积完整 AIMessage
         - 流结束检查 tool_calls：
-            有 → 进护栏（预算/重复检测/校验/容错）后执行工具，回传结果再进下一轮
+            有 → 本轮的文字只是「工具调用前的过渡语」，不交付；已交付的产出 RESET_STREAM 让调用方丢弃，
+                 然后执行工具、回传结果，再进下一轮
             无 → 这是最终回答，流式已输出完毕，结束
         - 预算耗尽或连续失败 → 降级为无工具 LLM 兜底回答
         """
@@ -56,17 +77,20 @@ class QAAgent:
             # 仅首轮清空检索缓存；质检重生成轮（feedback 非空）保留上一轮结果，
             # 否则重生成若未再调工具，sources 会变成空列表
             reset_last_cases()
-        current_messages = list(messages) if messages else []
-        seen_calls = {}     # 重复调用检测：{(tool_name, 规范化args): 次数}
-        failures = 0        # 连续工具失败计数
+        history = list(messages)[-self.HISTORY_WINDOW:] if messages else []
+        turn_messages = []     # 本轮新增：带工具调用的 AI 消息 + 工具结果（完整保留，不截断）
+        seen_calls = {}        # 重复调用检测：{(tool_name, 规范化args): 次数}
+        failures = 0           # 连续工具失败计数
         final_text = ""
 
         for _ in range(self.MAX_TOOL_STEPS):
             full_response = None
+            pending = ''            # 本轮攒着、还没往外交付的文字
+            delivered = False       # 本轮是否已经往外交付过文字
 
-            # ① 流式调用：逐 token 推送，同时累积完整 response 供后续检查
+            # ① 流式调用：逐 token 累积完整 response 供后续检查；文字先攒一小段再交付
             async for chunk in self.llm_with_tools.astream(
-                self.build_messages(current_messages, feedback)
+                self.build_turn_messages(history, turn_messages, feedback)
             ):
                 if full_response is None:
                     full_response = chunk
@@ -74,18 +98,29 @@ class QAAgent:
                     full_response += chunk
                 if chunk.content:
                     final_text += chunk.content
-                    yield AIMessage(content=chunk.content)
+                    pending += chunk.content
+                    if len(pending) >= self.STREAM_HOLD_CHARS:
+                        delivered = True
+                        yield AIMessage(content=pending)
+                        pending = ''
 
             # ② 模型自主决策：没有工具调用 → 这就是最终回答
             if not (full_response and full_response.tool_calls):
+                if pending:         # 不足一个交付单位的收尾文字
+                    yield AIMessage(content=pending)
                 break           #跳出for _ range循环--表示不调用工具，已经有答案了
 
             #-------- ③ 进入护栏：把本次 AI 的工具调用请求加入历史-------
-            current_messages.append(full_response)
-            final_text = ""   # 本轮文本只是"工具调用前的话"，不是最终回答
-            degraded = False  # 是否触发降级
+            turn_messages.append(full_response)
+            # 本轮的文字只是"工具调用前的话"，不是最终回答：还没交付的直接丢弃；
+            # 已经交付过的（过渡语特别长时）通知调用方从页面和入库内容里清掉
+            if delivered:
+                yield RESET_STREAM
+            final_text = ""
+            pending = ""
+            degraded = False    # 是否触发降级
 
-            for tool_call in full_response.tool_calls:
+            for index, tool_call in enumerate(full_response.tool_calls):
                 tool_name = tool_call.get("name")
                 tool_args = tool_call.get("args") or {}
                 tool_call_id = tool_call.get("id")
@@ -94,15 +129,11 @@ class QAAgent:
                 #将（tool名字，参数）这个元组作为键，次数作为值
                 sig = (tool_name, json.dumps(tool_args, sort_keys=True, ensure_ascii=False))
                 seen_calls[sig] = seen_calls.get(sig, 0) + 1
-                if seen_calls[sig] >= 2:
-                    current_messages.append(SystemMessage(
-                        content="你已用相同参数调用过该工具且结果未变，"
-                                "请停止重复调用，基于已有信息继续作答。"
-                    ))
+                repeated = seen_calls[sig] >= 2
 
                 # 护栏 2：工具名白名单
                 if tool_name not in self.tools_map:
-                    current_messages.append(ToolMessage(
+                    turn_messages.append(ToolMessage(
                         content=f"[错误] 未知工具: {tool_name}，请修正后重试。",
                         tool_call_id=tool_call_id,
                     ))
@@ -122,14 +153,28 @@ class QAAgent:
                     failures += 1
                     tool_result = f"[错误] 工具调用失败: {e}。"
 
+                # 提醒写进工具结果里：不能作为独立消息夹在「工具请求」与「工具结果」之间，
+                # 那种消息顺序会被部分模型服务商直接拒收
+                if repeated:
+                    tool_result = (
+                        "[提示] 你已用相同参数调用过该工具且结果未变，"
+                        "请停止重复调用，基于已有信息继续作答。\n" + str(tool_result)
+                    )
+
                 # 把结果（或错误）回传给 LLM，让它基于此继续
-                current_messages.append(ToolMessage(
+                turn_messages.append(ToolMessage(
                     content=str(tool_result),
                     tool_call_id=tool_call_id,
                 ))
 
                 # 连续失败超阈值 → 放弃工具，走降级
                 if failures >= self.MAX_TOOL_FAILURES:
+                    # 同一条 AI 消息里剩余的工具调用也要逐一回传，否则请求与结果不配对
+                    for rest in full_response.tool_calls[index + 1:]:
+                        turn_messages.append(ToolMessage(
+                            content="[错误] 连续调用失败，已放弃后续工具调用。",
+                            tool_call_id=rest.get("id"),
+                        ))
                     degraded = True
                     break
 
@@ -138,20 +183,18 @@ class QAAgent:
 
         # ④ 降级兜底：预算耗尽 / 连续失败 / 一直没产出最终文本
         if not final_text:
-            # 优先：用无工具 LLM 基于已有上下文重新生成一个干净回答
-            fallback_messages = self.build_messages(current_messages, feedback)
-            async for chunk in self.llm.astream(fallback_messages):
+            # 用无工具 LLM 基于已有上下文重新生成：输入里始终带着用户的当前问题
+            async for chunk in self.llm.astream(
+                self.build_turn_messages(history, turn_messages, feedback)
+            ):
                 content = chunk.content or ""
                 if content:
                     final_text += content
                     yield AIMessage(content=content)
-            # 最后兜底：退化到最近一条 AI 消息（仍无输出时）
+            # 仍无输出：给出明确的失败说明，不能把「工具调用前的过渡语」当成回答
             if not final_text:
-                for m in reversed(current_messages):
-                    if isinstance(m, AIMessage) and m.content:
-                        final_text = m.content
-                        yield AIMessage(content=final_text)
-                        break
+                final_text = "抱歉，我暂时没能基于检索到的资料生成可靠的回答，请稍后重试或换个问法。"
+                yield AIMessage(content=final_text)
 
     def current_sources(self) -> List[Dict]:
         """读取最近一次工具检索到的案例，提取引用来源。"""

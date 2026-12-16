@@ -51,5 +51,7 @@ class LLMClient:
         return resp.content
 
     async def stream(self, prompt: str):
-        async for chunk in self.llm.stream(prompt):
+        # 必须是真正的异步生成器（astream + yield）：写成 `async for` 而不 yield 的话，
+        # 调用方拿到的只是一个协程对象，流式输出根本用不了
+        async for chunk in self.llm.astream(prompt):
             yield chunk.content

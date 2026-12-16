@@ -9,11 +9,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from tortoise import Tortoise
 from langchain_core.documents import Document
 
+from app.config import settings
+
 
 async def build_index():
-    # 连接 PostgreSQL
+    # 连接 PostgreSQL：地址读 backend/.env（与 app/db/database.py 一致），不要写死
+    db_url=settings.DATABASE_URL.replace("postgresql://","postgres://",1)
     await Tortoise.init(
-        db_url="postgres://legal_user:legal_pass@localhost:5432/legal_db",
+        db_url=db_url,
         modules={"models": ["app.models.Case"]},
     )
 
@@ -21,7 +24,7 @@ async def build_index():
     cases = await Case.all()
 
     if not cases:
-        print("数据库中没有案例，请先运行 seed_cases.py")
+        print("数据库中没有案例，请先运行 seed_case.py")
         return
 
     # 构建 LangChain Document 列表

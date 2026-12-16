@@ -13,6 +13,9 @@ function send() {
 }
 
 function onKeydown(e) {
+  // 输入法选词时按的回车不是发送：部分浏览器（如 Safari）此时 e.key 也是 Enter，
+  // 不拦的话会把半截拼音直接发出去
+  if (e.isComposing || e.keyCode === 229) return
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
     send()
@@ -21,8 +24,8 @@ function onKeydown(e) {
 </script>
 
 <template>
-  <div class="border-t p-4" :style="{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }">
-    <div class="flex items-end gap-3 max-w-4xl mx-auto">
+  <div class="border-t px-4 pt-3.5 pb-2" :style="{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }">
+    <div class="flex items-end gap-3 max-w-3xl mx-auto">
       <textarea
         v-model="input"
         @keydown="onKeydown"
@@ -54,6 +57,9 @@ function onKeydown(e) {
       >
         发送
       </button>
+    </div>
+    <div class="max-w-3xl mx-auto mt-1.5 text-center text-[11px]" :style="{ color: 'var(--text-muted)' }">
+      AI 回答仅供参考，重要决策请咨询执业律师 · Enter 发送，Shift+Enter 换行
     </div>
   </div>
 </template>
