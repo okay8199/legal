@@ -8,9 +8,10 @@ ChatMessageRecord 供侧边栏 UI。
 import uuid
 import json
 import logging
+from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List
 from tortoise.exceptions import IntegrityError
 
@@ -23,6 +24,15 @@ from app.models.User import User
 logger = logging.getLogger(__name__)
 router=APIRouter()
 
+def _to_utc_iso(dt: Optional[datetime]) -> Optional[str]:
+    """Tortoise(use_tz=False) 写入的是无时区后缀的 UTC 时间，序列化时补 Z 避免前端按本地时区误偏 8 小时。"""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return f"{dt.isoformat()}Z"
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 class ChatRequest(BaseModel):
     """聊天请求"""
     message: str
@@ -34,6 +44,19 @@ class ChatResponse(BaseModel):
     intent: str
     sources: List[dict]
     session_id: str
+
+
+class UpdateSessionRequest(BaseModel):
+    """更新会话元信息（重命名 / 置顶 / 归档）"""
+    title: Optional[str] = Field(None, max_length=120)
+    is_pinned: Optional[bool] = None
+    is_archived: Optional[bool] = None
+
+
+class BatchSessionRequest(BaseModel):
+    """批量操作会话（archive / unarchive / delete）"""
+    session_ids: List[str] = Field(..., min_length=1, max_length=100)
+    action: str = Field(..., pattern="^(archive|unarchive|delete)$")
 
 async def _get_user_obj(user_info:dict)->User:
     '''根据get_current_user返回的user_info获取用户对象'''
@@ -72,6 +95,9 @@ async def _record_messages(session: ChatSession, user_msg: str, assistant_msg: s
     await ChatMessageRecord.create(chat_session=session, role="user", content=user_msg)
     await ChatMessageRecord.create(chat_session=session, role="assistant", content=assistant_msg,
                                    sources=sources or None)
+    # 刷新会话最后活跃时间（与 Tortoise use_tz=False 一致使用 naive UTC）
+    session.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    await session.save(update_fields=["updated_at"])
 
 
 @router.post('/send',response_model=ChatResponse)
@@ -179,22 +205,33 @@ async def stream_message(request: ChatRequest, user=Depends(get_current_user)):
 
 
 '''---------获取当前用户会话列表-----------------------'''
-'''---------将用户发送的第一条提问作为会话的标题--------------------------'''
+'''---------优先展示自定义标题，否则取用户第一条提问作为标题--------------------------'''
 @router.get('/sessions')
-async def list_session(user=Depends(get_current_user)):
-
-    user_obj=await _get_user_obj(user)
-    sessions=await ChatSession.filter(user=user_obj).order_by('-created_at').limit(50)
-    result=[]
+async def list_session(
+    archived: Optional[bool] = Query(None, description='可选：按是否归档过滤'),
+    user=Depends(get_current_user),
+):
+    user_obj = await _get_user_obj(user)
+    qs = ChatSession.filter(user=user_obj)
+    if archived is not None:
+        qs = qs.filter(is_archived=archived)
+    sessions = await qs.order_by('-is_pinned', '-updated_at', '-created_at').limit(200)
+    result = []
     for s in sessions:
-        first_msg=await ChatMessageRecord.filter(chat_session=s,role='user').order_by('created_at').first()
+        title = (s.title or '').strip()
+        if not title:
+            first_msg = await ChatMessageRecord.filter(chat_session=s, role='user').order_by('created_at').first()
+            title = first_msg.content[:30] if first_msg else '新对话'
+        last_time = s.updated_at or s.created_at
         result.append({
-            'session_id':s.session_id,
-            'title':first_msg.content[:30] if first_msg else '新对话',
-            'created_at':s.created_at.isoformat() if s.created_at else None})
-    return {'sessions':result}
-
-
+            'session_id': s.session_id,
+            'title': title,
+            'is_pinned': bool(s.is_pinned),
+            'is_archived': bool(s.is_archived),
+            'created_at': _to_utc_iso(s.created_at),
+            'updated_at': _to_utc_iso(last_time),
+        })
+    return {'sessions': result}
 
 
 async def _get_owned_session(session_id:str,user_info:dict)->ChatSession:
@@ -203,6 +240,87 @@ async def _get_owned_session(session_id:str,user_info:dict)->ChatSession:
     if session is None or str(session.user_id)!=user_info['user_id']:
                 raise HTTPException(status_code=404,detail='会话不存在')
     return session
+
+
+'''---------批量操作会话（静态路由必须位于 {session_id} 动态路由之前）---------'''
+@router.post('/sessions/batch')
+async def batch_sessions(req: BatchSessionRequest, user=Depends(get_current_user)):
+    owned = await ChatSession.filter(
+        user_id=user['user_id'],
+        session_id__in=req.session_ids,
+    )
+    if not owned:
+        return {'affected': 0, 'action': req.action}
+
+    if req.action == 'archive':
+        for s in owned:
+            s.is_archived = True
+            s.is_pinned = False
+            await s.save(update_fields=['is_archived', 'is_pinned'])
+        return {'affected': len(owned), 'action': 'archive'}
+
+    if req.action == 'unarchive':
+        for s in owned:
+            s.is_archived = False
+            await s.save(update_fields=['is_archived'])
+        return {'affected': len(owned), 'action': 'unarchive'}
+
+    # 安全约束：未归档会话不允许批量删除，必须先归档
+    if any(not s.is_archived for s in owned):
+        raise HTTPException(status_code=400, detail='未归档的会话不能批量删除，请先归档')
+
+    for s in owned:
+        try:
+            await get_checkpointer().adelete_thread(s.session_id)
+        except Exception:
+            logger.exception("批量删除会话的对话记忆失败: %s", s.session_id)
+        await s.delete()
+    return {'affected': len(owned), 'action': 'delete'}
+
+
+'''---------更新单个会话（重命名 / 置顶 / 归档）---------'''
+@router.patch('/sessions/{session_id}')
+async def update_session(session_id: str, req: UpdateSessionRequest, user=Depends(get_current_user)):
+    session = await _get_owned_session(session_id, user)
+    update_fields = []
+
+    if req.title is not None:
+        clean_title = req.title.strip()
+        if not clean_title:
+            raise HTTPException(status_code=400, detail='会话标题不能为空')
+        session.title = clean_title
+        update_fields.append('title')
+
+    if req.is_archived is not None:
+        session.is_archived = req.is_archived
+        update_fields.append('is_archived')
+        if req.is_archived and session.is_pinned:
+            session.is_pinned = False
+            update_fields.append('is_pinned')
+
+    if req.is_pinned is not None:
+        if req.is_pinned and session.is_archived:
+            raise HTTPException(status_code=400, detail='已归档会话无法置顶')
+        session.is_pinned = req.is_pinned
+        if 'is_pinned' not in update_fields:
+            update_fields.append('is_pinned')
+
+    if update_fields:
+        await session.save(update_fields=update_fields)
+
+    title = (session.title or '').strip()
+    if not title:
+        first_msg = await ChatMessageRecord.filter(chat_session=session, role='user').order_by('created_at').first()
+        title = first_msg.content[:30] if first_msg else '新对话'
+    last_time = session.updated_at or session.created_at
+    return {
+        'session_id': session.session_id,
+        'title': title,
+        'is_pinned': bool(session.is_pinned),
+        'is_archived': bool(session.is_archived),
+        'created_at': _to_utc_iso(session.created_at),
+        'updated_at': _to_utc_iso(last_time),
+    }
 
 '''----------指定某一会话 显示该会话的所有信息-------------'''
 @router.get('/sessions/{session_id}/messages')

@@ -11,7 +11,20 @@ export async function getMessages(sessionId, limit = 50) {
 }
 
 export async function deleteSession(sessionId) {
-  const { data } = await client.delete(`/chat/sessions/${sessionId}`)
+  const { data } = await client.delete(`/chat/sessions/${encodeURIComponent(sessionId)}`)
+  return data
+}
+
+export async function updateSession(sessionId, payload) {
+  const { data } = await client.patch(`/chat/sessions/${encodeURIComponent(sessionId)}`, payload)
+  return data
+}
+
+export async function batchSessions(sessionIds, action) {
+  const { data } = await client.post('/chat/sessions/batch', {
+    session_ids: sessionIds,
+    action,
+  })
   return data
 }
 
@@ -35,9 +48,11 @@ export function streamSendMessage(message, sessionId) {
     })
 
     if (!response.ok) {
-      // 流式接口走裸 fetch，不经过 axios 拦截器，401 要在这里自己处理
+      // 流式接口走裸 fetch，不经过 axios 拦截器，401 与账号禁用 403 要在这里自己处理
       if (response.status === 401) {
-        handleUnauthorized()
+        handleUnauthorized('expired')
+      } else if (response.status === 403 && response.headers.get('X-Auth-Error') === 'ACCOUNT_DISABLED') {
+        handleUnauthorized('disabled')
       }
       throw new Error(`HTTP ${response.status}`)
     }

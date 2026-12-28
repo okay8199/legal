@@ -5,6 +5,21 @@ export async function getTemplates() {
   return data.templates
 }
 
+export async function getDocumentHistory(params = {}) {
+  const { data } = await client.get('/documents/history', { params })
+  return data
+}
+
+export async function getDocumentDetail(docId) {
+  const { data } = await client.get(`/documents/${encodeURIComponent(docId)}`)
+  return data
+}
+
+export async function deleteDocument(docId) {
+  const { data } = await client.delete(`/documents/${encodeURIComponent(docId)}`)
+  return data
+}
+
 /**
  * 流式生成文书
  */
@@ -23,9 +38,11 @@ export function streamGenerateDocument(documentType, query, params, useReference
     })
 
     if (!response.ok) {
-      // 流式接口走裸 fetch，不经过 axios 拦截器，401 要在这里自己处理
+      // 流式接口走裸 fetch，不经过 axios 拦截器，401 与账号禁用 403 要在这里自己处理
       if (response.status === 401) {
-        handleUnauthorized()
+        handleUnauthorized('expired')
+      } else if (response.status === 403 && response.headers.get('X-Auth-Error') === 'ACCOUNT_DISABLED') {
+        handleUnauthorized('disabled')
       }
       throw new Error(`HTTP ${response.status}`)
     }
@@ -53,7 +70,9 @@ export function streamGenerateDocument(documentType, query, params, useReference
         try {
           const parsed = JSON.parse(payload)
           yield parsed
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
     }
   }

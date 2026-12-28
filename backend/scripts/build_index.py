@@ -1,60 +1,28 @@
 """
-将 PostgreSQL 中的案例数据导入 ChromaDB 向量库
+将 PostgreSQL 中的案例数据按统一中文分块规则导入 ChromaDB 向量库
 """
 import asyncio
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-from tortoise import Tortoise
-from langchain_core.documents import Document
-
-from app.config import settings
+from app.db.database import init_db, close_db
+from app.service.knowledge_service import reindex_all_knowledge
 
 
 async def build_index():
-    # 连接 PostgreSQL：地址读 backend/.env（与 app/db/database.py 一致），不要写死
-    db_url=settings.DATABASE_URL.replace("postgresql://","postgres://",1)
-    await Tortoise.init(
-        db_url=db_url,
-        modules={"models": ["app.models.Case"]},
-    )
-
-    from app.models.Case import Case
-    cases = await Case.all()
-
-    if not cases:
-        print("数据库中没有案例，请先运行 seed_case.py")
-        return
-
-    # 构建 LangChain Document 列表
-    documents = []
-    doc_ids = []
-    for case in cases:
-        doc = Document(
-            page_content=f"{case.title}\n{case.summary or ''}\n{case.content or ''}",
-            metadata={
-                "id": str(case.id),
-                "title": case.title,
-                "case_number": case.case_number,
-                "court": case.court,
-                "case_type": case.case_type,
-                "judgment_date": case.judgment_date.isoformat() if case.judgment_date else None,
-                "summary": case.summary,
-                "laws": case.laws,
-            },
+    await init_db()
+    try:
+        stats = await reindex_all_knowledge()
+        if stats["indexed_cases"] == 0:
+            print("数据库中没有案例，请先运行 seed_case.py 或通过管理后台上传文档")
+            return
+        print(
+            f"已导入 {stats['indexed_cases']} 条案例，共生成 {stats['total_chunks']} 个向量分块"
         )
-        documents.append(doc)
-        # 用案例主键作为向量库文档 id：重复执行脚本时按同 id 覆盖（upsert），不会重复入库
-        doc_ids.append(str(case.id))
-
-    # 写入向量库
-    from app.rag.vector_store import VectorStoreManager
-    manager = await VectorStoreManager.create()
-    ids = manager.add_documents(documents, ids=doc_ids)
-    print(f"已导入 {len(ids)} 条案例到向量库")
-
-    await Tortoise.close_connections()
+    finally:
+        await close_db()
 
 
 if __name__ == "__main__":

@@ -57,9 +57,10 @@ async def search_legal_cases(query: str) -> str:
     if not cases:
         return "未找到相关案例。"
 
-    # 把案例格式化成文本，作为工具返回值给 LLM 看
+    # 把案例格式化成文本，作为工具返回值给 LLM 看（包含命中的正文分块摘录以支持长文档问答）
     formatted = []
     for i, case in enumerate(cases, 1):
+        excerpt = (case.get('content') or '')[:500]
         formatted.append(
             f"【案例{i}】\n"
             f"标题：{case.get('title', '未知')}\n"
@@ -67,5 +68,6 @@ async def search_legal_cases(query: str) -> str:
             f"法院：{case.get('court', '未知')}\n"
             f"裁判要旨：{case.get('summary', '未知')}\n"
             f"相关法条：{case.get('laws', '未知')}\n"
+            f"相关片段：{excerpt}\n"
         )
     return "\n".join(formatted)

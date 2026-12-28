@@ -9,7 +9,7 @@ from langgraph.config import get_stream_writer
 from app.agents.intent_agent import IntentAgent
 from app.agents.qa_agent import QAAgent, RESET_STREAM
 from app.agents.document_agent import DocumentAgent
-from app.agents.retriever_agent import RetrievalAgent
+from app.agents.retriever_agent import RetrievalAgent, get_retrieval_agent
 from app.agents.reflection_agent import ReflectionAgent
 from app.llm.checkpointer import get_checkpointer
 
@@ -121,10 +121,11 @@ class LegalMindWorkflow:
         return "\n".join(lines)
     
     async def _retrieval_node(self,state:AgentState) ->dict:
-        if self.retrieval_agent is None:
-            self.retrieval_agent = await RetrievalAgent.create()
-        cases = await self.retrieval_agent.retrieve(query=state.get("query"),top_k=5)
-        return {"retrieved_cases":cases}
+        # 优先复用进程级共享 RetrievalAgent（支持在线入库 BM25 热刷新）；
+        # 若测试显式预置了 self.retrieval_agent 则继续使用预置实例
+        agent = self.retrieval_agent or await get_retrieval_agent()
+        cases = await agent.retrieve(query=state.get("query"), top_k=5)
+        return {"retrieved_cases": cases}
     
     async def _qa_node(self, state: AgentState) -> dict:
         """

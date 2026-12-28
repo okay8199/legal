@@ -1,12 +1,13 @@
 <script setup>
 import { onMounted, watch, ref, computed, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useChatStore } from '../stores/chat'
 import ChatSidebar from '../components/chat/ChatSidebar.vue'
 import ChatMessage from '../components/chat/ChatMessage.vue'
 import ChatInput from '../components/chat/ChatInput.vue'
 
 const route = useRoute()
+const router = useRouter()
 const chat = useChatStore()
 const messagesEnd = ref(null)
 // 桌面端侧边栏常驻、默认展开；手机端是抽屉，默认收起（否则一进页面遮罩就盖住聊天区）
@@ -30,8 +31,11 @@ onMounted(() => {
   if (route.params.sessionId) {
     chat.loadMessages(route.params.sessionId)
   } else if (route.query.q) {
-    // 首页提问框带过来的问题：进入后自动发送
-    const q = String(route.query.q).trim()
+    // 首页提问框带过来的问题：一次性消费后立即清除 URL 上的 q，
+    // 防止刷新页面或会话过期重新登录回跳时重复创建新会话发送旧问题
+    const rawQ = Array.isArray(route.query.q) ? route.query.q[0] : route.query.q
+    const q = String(rawQ || '').trim()
+    router.replace({ query: { ...route.query, q: undefined } })
     if (q && !chat.isStreaming) chat.sendMessage(q)
   }
 })
@@ -105,6 +109,22 @@ const citeList = computed(() => {
     <!-- 右半部分：聊天区 + 引用侧栏 -->
     <div class="flex-1 flex min-w-0">
       <div class="flex-1 flex flex-col min-w-0">
+        <!-- 已归档会话顶部状态栏 -->
+        <div
+          v-if="chat.currentSession?.is_archived"
+          class="px-5 py-2.5 border-b flex items-center justify-between text-xs"
+          :style="{ backgroundColor: 'rgba(47,93,158,0.07)', borderColor: 'var(--border)', color: 'var(--text-secondary)' }"
+        >
+          <span>该会话当前处于「已归档」状态</span>
+          <button
+            @click="chat.toggleArchiveSession(chat.currentSession.session_id, false)"
+            class="px-3 py-1 rounded-md text-xs font-medium text-white cursor-pointer"
+            :style="{ backgroundColor: 'var(--primary)' }"
+          >
+            取消归档
+          </button>
+        </div>
+
         <!-- 消息列表 -->
         <div class="flex-1 overflow-y-auto" :style="{ backgroundColor: 'var(--bg)' }">
           <!-- 空状态：中央大输入框 + 推荐问题（替代原"图标+欢迎语"） -->

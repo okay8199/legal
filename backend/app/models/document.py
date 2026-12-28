@@ -7,9 +7,10 @@ from tortoise.models import Model
 
 class GeneratedDocument(Model):
     id = fields.UUIDField(pk=True)
-    user = fields.ForeignKeyField("models.User", related_name="documents")
+    user = fields.ForeignKeyField("models.User", related_name="documents", on_delete=fields.CASCADE)
     title = fields.CharField(max_length=200, null=True)
     document_type = fields.CharField(max_length=50, null=True)
+    query = fields.TextField(null=True, description="用户原始需求描述")
     content = fields.TextField(null=True)
     params = fields.JSONField(null=True)
     doc_references = fields.JSONField(null=True)
@@ -18,3 +19,4 @@ class GeneratedDocument(Model):
 
     class Meta:
         table = "generated_documents"
+        indexes = (("user_id", "created_at"),)

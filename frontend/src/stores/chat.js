@@ -1,6 +1,13 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { getSessions, getMessages, deleteSession, streamSendMessage } from '../api/chat'
+import {
+  getSessions,
+  getMessages,
+  deleteSession,
+  updateSession,
+  batchSessions,
+  streamSendMessage,
+} from '../api/chat'
 
 export const useChatStore = defineStore('chat', () => {
   const sessions = ref([])
@@ -61,6 +68,41 @@ export const useChatStore = defineStore('chat', () => {
     } catch {
       // 静默处理
     }
+  }
+
+  function _patchLocalSession(updated) {
+    if (!updated?.session_id) return
+    const idx = sessions.value.findIndex((s) => s.session_id === updated.session_id)
+    if (idx !== -1) {
+      sessions.value[idx] = { ...sessions.value[idx], ...updated }
+    }
+  }
+
+  async function renameSession(sessionId, title) {
+    const updated = await updateSession(sessionId, { title })
+    _patchLocalSession(updated)
+    return updated
+  }
+
+  async function togglePinSession(sessionId, isPinned) {
+    const updated = await updateSession(sessionId, { is_pinned: isPinned })
+    _patchLocalSession(updated)
+    return updated
+  }
+
+  async function toggleArchiveSession(sessionId, isArchived) {
+    const updated = await updateSession(sessionId, { is_archived: isArchived })
+    _patchLocalSession(updated)
+    return updated
+  }
+
+  async function batchUpdateSessions(sessionIds, action) {
+    if (!sessionIds || sessionIds.length === 0) return
+    await batchSessions(sessionIds, action)
+    if (action === 'delete' && sessionIds.includes(currentSessionId.value)) {
+      newSession()
+    }
+    await loadSessions()
   }
 
   async function sendMessage(text) {
@@ -145,6 +187,10 @@ export const useChatStore = defineStore('chat', () => {
     newSession,
     reset,
     removeSession,
+    renameSession,
+    togglePinSession,
+    toggleArchiveSession,
+    batchUpdateSessions,
     sendMessage,
     cancelStream,
   }

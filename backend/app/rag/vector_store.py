@@ -63,6 +63,18 @@ class VectorStoreManager:
         '''添加文档，返回文档 ID 列表。传入 ids 可保证重复执行时按同 id 覆盖而不是重复入库'''
         return self.store.add_documents(documents, ids=ids)
 
+    def delete_by_case_id(self, case_id: str) -> None:
+        '''按 case_id 删除该文档在向量库中的全部分块（同时兼容清理旧版单条 id=case_id 的记录）'''
+        cid = str(case_id)
+        try:
+            self.store._collection.delete(where={"case_id": cid})
+        except Exception:
+            pass
+        try:
+            self.store.delete(ids=[cid])
+        except Exception:
+            pass
+
     def similarity_search(
         self, query: str, k: int = 3, filter: Optional[Dict] = None
     ) -> List[Document]:

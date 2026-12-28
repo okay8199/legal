@@ -12,6 +12,25 @@ logger = logging.getLogger(__name__)
 # 模型里新增字段后，老库必须在启动时补上，否则读写这个字段都会报「列不存在」
 NEW_COLUMNS = [
     ("chat_message", "sources", "JSONB"),     # 回答的引用来源持久化
+    ("chat_session", "title", "VARCHAR(120)"),  # 会话自定义标题
+    ("chat_session", "is_pinned", "BOOLEAN NOT NULL DEFAULT FALSE"),  # 会话置顶
+    ("chat_session", "is_archived", "BOOLEAN NOT NULL DEFAULT FALSE"),  # 会话归档
+    ("chat_session", "updated_at", "TIMESTAMP"),  # 会话最后活跃时间
+    ("users", "token_version", "INTEGER NOT NULL DEFAULT 0"),  # 改密递增令牌版本号
+    ("users", "role", "VARCHAR(20) NOT NULL DEFAULT 'user'"),  # 用户角色 (user / admin)
+    ("generated_documents", "query", "TEXT"), # 文书生成原始需求描述
+    ("cases", "source_filename", "VARCHAR(255)"),  # 知识库上传原始文件名
+    ("cases", "chunk_count", "INTEGER NOT NULL DEFAULT 0"),  # 向量库分块数
+    ("cases", "uploaded_by", "UUID"),         # 上传管理员 ID
+]
+
+NEW_INDEXES = [
+    (
+        "generated_documents",
+        "idx_generated_docs_user_created",
+        'CREATE INDEX IF NOT EXISTS "idx_generated_docs_user_created" '
+        'ON "generated_documents" ("user_id", "created_at" DESC)',
+    ),
 ]
 
 
@@ -34,6 +53,7 @@ async def init_db():
     # 顺序反过来时，带字段说明的模型会让 generate_schemas 在老库上直接报错
     await upgrade_schema()
     await Tortoise.generate_schemas(safe=True)#生成数据库表
+    await ensure_indexes()
 
 
 async def upgrade_schema():
@@ -54,6 +74,25 @@ async def upgrade_schema():
             )
         except Exception:
             logger.exception("数据库表结构升级失败: %s.%s", table, column)
+    await ensure_indexes()
+
+
+async def ensure_indexes():
+    """幂等创建 PostgreSQL 复合排序索引（兼顾老库升级与新库建表后）。"""
+    conn = Tortoise.get_connection("default")
+    if conn.capabilities.dialect != "postgres":
+        return
+    for table, idx_name, ddl in NEW_INDEXES:
+        existing = await conn.execute_query_dict(
+            f"SELECT 1 FROM information_schema.tables "
+            f"WHERE table_schema = current_schema() AND table_name = '{table}'"
+        )
+        if not existing:
+            continue
+        try:
+            await conn.execute_query(ddl)
+        except Exception:
+            logger.exception("数据库索引创建失败: %s (%s)", table, idx_name)
 
 
 async def close_db():

@@ -9,6 +9,10 @@ PROVIDER_CONFIG = {
         'base_url': 'https://api.deepseek.com/v1',
         'model': 'deepseek-chat',
     },
+    'zhipu': {
+        'base_url': 'https://open.bigmodel.cn/api/paas/v4/',
+        'model': 'glm-4-flash',
+    },
     'openai': {
         'base_url': None,   # None = 使用 OpenAI 官方默认地址
         'model': 'gpt-4o',

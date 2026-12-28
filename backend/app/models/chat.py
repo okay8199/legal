@@ -8,7 +8,11 @@ class ChatSession(Model):
     id=fields.IntField(pk=True)
     user=fields.ForeignKeyField('models.User',related_name='chat_sessions',on_delete=fields.CASCADE)
     session_id=fields.CharField(max_length=100,unique=True,description='会话ID')
+    title=fields.CharField(max_length=120,null=True,description='自定义会话标题')
+    is_pinned=fields.BooleanField(default=False,description='是否置顶')
+    is_archived=fields.BooleanField(default=False,description='是否归档')
     created_at=fields.DatetimeField(auto_now_add=True,description='创建时间')
+    updated_at=fields.DatetimeField(auto_now=True,description='最后更新时间')
 
     class Meta:
         table='chat_session'

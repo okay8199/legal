@@ -23,6 +23,17 @@ async def get_retrieval_agent() -> "RetrievalAgent":
     return _shared_agent
 
 
+async def refresh_retrieval_index() -> int:
+    """知识库在线增删或全量重建后，原子热刷新共享 RetrievalAgent 的内存 BM25 索引并返回当前总分块数。"""
+    global _shared_agent
+    async with _init_lock:
+        if _shared_agent is None:
+            _shared_agent = await RetrievalAgent.create()
+            bm25 = _shared_agent.retriever.bm25_retriever
+            return len(bm25.docs) if bm25 is not None else 0
+        return await _shared_agent.retriever.refresh_bm25()
+
+
 class RetrievalAgent:
     '''案例检索Agent'''
 
