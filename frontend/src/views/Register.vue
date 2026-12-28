@@ -118,7 +118,7 @@ async function handleRegister() {
             />
           </div>
 
-          <div v-if="error" class="text-sm p-3 rounded-lg" style="color: #dc2626; background-color: rgba(220, 38, 38, 0.1);">
+          <div v-if="error" class="text-sm p-3 rounded-lg" style="color: #b91c1c; background-color: rgba(185, 28, 28, 0.08);">
             {{ error }}
           </div>
 
@@ -126,7 +126,7 @@ async function handleRegister() {
             type="submit"
             :disabled="loading"
             class="w-full py-2.5 rounded-lg text-white font-medium text-sm transition-opacity disabled:opacity-50 cursor-pointer"
-            :style="{ backgroundColor: 'var(--primary)' }"
+            :style="{ background: 'var(--grad)' }"
           >
             {{ loading ? '注册中...' : '注册' }}
           </button>

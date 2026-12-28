@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>法律咨询助手 · 交互图 — 墨绿书房</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --paper: #f7f4ed; --paper-2: #efebe1; --card: #fffdf8;
+    --ink: #1e1c18; --green: #17362d; --green-deep: #0e241e;
+    --copper: #a0673a; --copper-lt: #c89b6a;
+    --hair: #d9d2c2; --hair-dk: #c4bba6; --muted: #55503f;
+    --err: #9d3a2e; --ok: #3e7a5e;
+  }
+  body {
+    margin: 0; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background: var(--paper); color: var(--ink); line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,h2,h3 { margin: 0; line-height: 1.3; }
+  p { margin: 0; }
+  .serif { font-family: "Noto Serif SC", "Songti SC", SimSun, serif; }
+  .mono { font-family: Consolas, monospace; }
+  .caps { text-transform: uppercase; letter-spacing: .28em; font-size: 11px; }
+  .grain {
+    background-image:
+      repeating-linear-gradient(0deg, rgba(30,28,24,.014) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgba(30,28,24,.012) 0 1px, transparent 1px 3px);
+  }
+  .head { max-width: 1060px; margin: 0 auto; padding: 64px 28px 8px; }
+  .head .caps { color: var(--copper); margin-bottom: 14px; }
+  .head h1 { font-size: 38px; font-weight: 900; letter-spacing: 1px; }
+  .head p { margin-top: 12px; color: var(--muted); font-size: 14.5px; max-width: 640px; }
+
+  .sec { max-width: 1060px; margin: 56px auto 0; padding: 0 28px; }
+  .sec .bar { display: flex; align-items: baseline; gap: 14px; border-bottom: 3px solid var(--ink); padding-bottom: 10px; }
+  .sec .bar .no { font-family: Georgia, serif; font-style: italic; color: var(--copper); font-size: 18px; }
+  .sec .bar h2 { font-size: 21px; font-weight: 900; letter-spacing: 3px; }
+  .sec .bar .en { color: var(--muted); }
+  .sec .note { font-size: 12.5px; color: var(--muted); margin: 10px 0 16px; }
+  .board { background: var(--card); border: 1px solid var(--hair); padding: 10px 6px; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+
+  /* SVG 节点/连线样式 */
+  .nd { fill: #fffdf8; stroke: #1e1c18; stroke-width: 1.2; }
+  .ndk { fill: #17362d; stroke: #17362d; }
+  .nde { fill: #f2ede2; stroke: #c4bba6; }
+  .ndt { font-size: 13px; fill: #1e1c18; font-weight: 700; }
+  .ndtk { fill: #f7f4ed; }
+  .nds { font-size: 10.5px; fill: #55503f; }
+  .ndsk { fill: #c89b6a; }
+  .edge { stroke: #a0673a; stroke-width: 1.4; fill: none; marker-end: url(#mA); }
+  .edged { stroke: #b3a888; stroke-width: 1.3; fill: none; stroke-dasharray: 4 4; marker-end: url(#mB); }
+  .el { font-size: 11px; fill: #a0673a; }
+  .eld { font-size: 11px; fill: #8a8165; }
+  .elbg { fill: #fffdf8; stroke: none; }
+  g.node { cursor: pointer; }
+  g.node:hover .nd, g.node:hover .nde { stroke: #a0673a; stroke-width: 1.8; }
+  g.node:hover .ndk { fill: #0e241e; }
+
+  /* 微交互规范表 */
+  .mi { display: grid; grid-template-columns: 150px 170px 1fr 110px; }
+  .mi > div { padding: 11px 14px; border-bottom: 1px solid var(--hair); font-size: 13px; }
+  .mi .h { font-size: 11px; letter-spacing: 2px; color: var(--muted); border-bottom: 1.5px solid var(--ink); }
+  .mi .c1 { font-weight: 700; }
+  .mi .c3 { color: var(--muted); }
+  .mi .c4 { font-family: Consolas, monospace; color: var(--copper); font-size: 12px; }
+
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; padding: 12px 18px 6px; font-size: 11.5px; color: var(--muted); }
+  .legend i { font-style: normal; display: inline-block; width: 22px; height: 12px; margin-right: 7px; vertical-align: -1px; }
+  .foot { max-width: 1060px; margin: 64px auto 0; padding: 24px 28px 40px; border-top: 1px solid var(--hair); display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body class="grain">
+
+<!-- SVG 公共箭头 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="mA" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#a0673a"/></marker>
+    <marker id="mB" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b3a888"/></marker>
+  </defs>
+</svg>
+
+<div class="head">
+  <div class="caps">INTERACTION FLOWS · 墨绿书房</div>
+  <h1 class="serif">交互图<span style="color:var(--copper)">。</span>四条主流程 + 微交互规范。</h1>
+  <p>覆盖访客旅程、咨询对话状态机、文书生成流、案例检索流。铜色实线 = 用户主动操作，灰虚线 = 返回 / 联动；墨绿节点 = 核心页面。鼠标悬停节点可高亮。</p>
+</div>
+
+<!-- ============ 01 全局用户旅程 ============ -->
+<section class="sec">
+  <div class="bar"><span class="no">01</span><h2 class="serif">全局用户旅程</h2><span class="en caps">User Journey</span></div>
+  <p class="note">关键设计：首页带着问题来，未登录先登录、登录后<b>回跳并自动把原问题发出去</b>——用户永远不丢输入。</p>
+  <div class="board">
+    <svg viewBox="0 0 960 460">
+      <!-- 起点 -->
+      <circle cx="46" cy="68" r="4" fill="#a0673a"/>
+      <text x="46" y="94" text-anchor="middle" class="nds">访客进入</text>
+
+      <!-- 首页 -->
+      <g class="node">
+        <rect class="nd" x="90" y="42" width="150" height="52" rx="2"/>
+        <text x="165" y="64" text-anchor="middle" class="ndt">首页 · Hero</text>
+        <text x="165" y="82" text-anchor="middle" class="nds">中央提问框</text>
+      </g>
+      <!-- 判定 -->
+      <g class="node">
+        <path class="nd" d="M350,30 L402,68 L350,106 L298,68 Z"/>
+        <text x="350" y="64" text-anchor="middle" class="ndt" style="font-size:12px">已登录？</text>
+        <text x="350" y="82" text-anchor="middle" class="nds">路由守卫</text>
+      </g>
+      <!-- 咨询 -->
+      <g class="node">
+        <rect class="ndk" x="520" y="40" width="170" height="56" rx="2"/>
+        <text x="605" y="64" text-anchor="middle" class="ndt ndtk">咨询对话页</text>
+        <text x="605" y="82" text-anchor="middle" class="nds ndsk">核心页 · 文书体回答</text>
+      </g>
+      <!-- 登录 -->
+      <g class="node">
+        <rect class="nd" x="300" y="200" width="150" height="52" rx="2"/>
+        <text x="375" y="222" text-anchor="middle" class="ndt">登录 / 注册</text>
+        <text x="375" y="240" text-anchor="middle" class="nds">记录 redirect 与原问题</text>
+      </g>
+      <!-- 文书 -->
+      <g class="node">
+        <rect class="ndk" x="520" y="160" width="170" height="56" rx="2"/>
+        <text x="605" y="184" text-anchor="middle" class="ndt ndtk">文书生成页</text>
+        <text x="605" y="202" text-anchor="middle" class="nds ndsk">A4 纸面实时预览</text>
+      </g>
+      <!-- 检索 -->
+      <g class="node">
+        <rect class="ndk" x="520" y="290" width="170" height="56" rx="2"/>
+        <text x="605" y="314" text-anchor="middle" class="ndt ndtk">案例检索页</text>
+        <text x="605" y="332" text-anchor="middle" class="nds ndsk">筛选 · 分页 · 抽屉</text>
+      </g>
+      <!-- 抽屉 -->
+      <g class="node">
+        <rect class="nde" x="760" y="290" width="150" height="56" rx="2"/>
+        <text x="835" y="314" text-anchor="middle" class="ndt">判例详情抽屉</text>
+        <text x="835" y="332" text-anchor="middle" class="nds">右缘滑入 · 遮罩</text>
+      </g>
+
+      <!-- 连线 -->
+      <path class="edge" d="M50,68 L86,68"/>
+      <path class="edge" d="M240,68 L294,68"/>
+      <text x="267" y="58" text-anchor="middle" class="el">点击「提问」</text>
+      <path class="edge" d="M402,68 L516,68"/>
+      <text x="459" y="58" text-anchor="middle" class="el">已登录 · 携带问题直达</text>
+      <path class="edge" d="M350,106 C350,150 375,156 375,196"/>
+      <text x="340" y="152" text-anchor="end" class="el">未登录</text>
+      <path class="edge" d="M450,226 C520,226 540,140 570,100"/>
+      <text x="500" y="248" text-anchor="middle" class="el">登录成功 · 回跳自动发送</text>
+      <path class="edge" d="M140,94 C140,188 360,188 516,188"/>
+      <text x="290" y="180" text-anchor="middle" class="el">顶栏「文书生成」</text>
+      <path class="edge" d="M200,94 C200,318 400,318 516,318"/>
+      <text x="290" y="310" text-anchor="middle" class="el">顶栏「案例检索」</text>
+      <path class="edge" d="M580,96 L580,156"/>
+      <text x="588" y="130" class="el">回答页脚「生成文书」</text>
+      <path class="edge" d="M680,96 C745,150 745,245 688,286"/>
+      <text x="762" y="200" text-anchor="middle" class="el">引用「找类似判例」</text>
+      <path class="edge" d="M690,318 L756,318"/>
+      <text x="723" y="308" text-anchor="middle" class="el">点击结果卡</text>
+      <path class="edged" d="M760,340 L694,340"/>
+      <text x="727" y="358" text-anchor="middle" class="eld">关闭 · 列表保留</text>
+
+      <!-- 图例 -->
+      <g transform="translate(40,420)">
+        <rect x="0" y="0" width="14" height="14" fill="#17362d"/>
+        <text x="20" y="11" class="nds">核心页面</text>
+        <rect x="90" y="0" width="14" height="14" fill="#fffdf8" stroke="#1e1c18"/>
+        <text x="110" y="11" class="nds">过程页 / 判定</text>
+        <line x1="210" y1="7" x2="240" y2="7" stroke="#a0673a" stroke-width="1.5" marker-end="url(#mA)"/>
+        <text x="248" y="11" class="nds">用户操作</text>
+        <line x1="330" y1="7" x2="360" y2="7" stroke="#b3a888" stroke-width="1.3" stroke-dasharray="4 4" marker-end="url(#mB)"/>
+        <text x="368" y="11" class="nds">返回 / 联动</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<!-- ============ 02 咨询状态机 ============ -->
+<section class="sec">
+  <div class="bar"><span class="no">02</span><h2 class="serif">咨询对话 · 状态机</h2><span class="en caps">Chat State Machine</span></div>
+  <p class="note">空态大输入 → 聚焦 → 检索 → 流式 → 完成 → 追问，形成闭环；首页带 <span class="mono">?q=</span> 进入可跳过前两态直接发送。失败永远给「重试」出路。</p>
+  <div class="board">
+    <svg viewBox="0 0 960 560">
+      <!-- 首页直达 -->
+      <circle cx="110" cy="80" r="4" fill="#a0673a"/>
+      <text x="110" y="106" text-anchor="middle" class="nds">首页 ?q=</text>
+      <path class="edge" d="M118,84 C170,180 240,245 324,245"/>
+      <text x="150" y="180" class="el">直达 · 自动发送</text>
+
+      <!-- S1 空态 -->
+      <g class="node">
+        <rect class="nd" x="330" y="30" width="200" height="54" rx="2"/>
+        <text x="430" y="52" text-anchor="middle" class="ndt">空态</text>
+        <text x="430" y="70" text-anchor="middle" class="nds">中央大输入框 + 推荐问</text>
+      </g>
+      <!-- S2 输入中 -->
+      <g class="node">
+        <rect class="nd" x="330" y="124" width="200" height="54" rx="2"/>
+        <text x="430" y="146" text-anchor="middle" class="ndt">输入中</text>
+        <text x="430" y="164" text-anchor="middle" class="nds">聚焦 · 硬投影浮现</text>
+      </g>
+      <!-- S3 检索中 -->
+      <g class="node">
+        <rect class="ndk" x="330" y="218" width="200" height="54" rx="2"/>
+        <text x="430" y="240" text-anchor="middle" class="ndt ndtk">检索中</text>
+        <text x="430" y="258" text-anchor="middle" class="nds ndsk">骨架屏 + 铜线进度</text>
+      </g>
+      <!-- S4 流式 -->
+      <g class="node">
+        <rect class="ndk" x="330" y="312" width="200" height="54" rx="2"/>
+        <text x="430" y="334" text-anchor="middle" class="ndt ndtk">流式回答</text>
+        <text x="430" y="352" text-anchor="middle" class="nds ndsk">文书体 · 铜色光标</text>
+      </g>
+      <!-- S5 完成 -->
+      <g class="node">
+        <rect class="nd" x="330" y="406" width="200" height="54" rx="2"/>
+        <text x="430" y="428" text-anchor="middle" class="ndt">完成</text>
+        <text x="430" y="446" text-anchor="middle" class="nds">脚注引用 + 右栏滑入</text>
+      </g>
+      <!-- 错误 -->
+      <g class="node">
+        <rect class="nde" x="60" y="300" width="160" height="54" rx="2"/>
+        <text x="140" y="322" text-anchor="middle" class="ndt" style="fill:#9d3a2e">错误提示</text>
+        <text x="140" y="340" text-anchor="middle" class="nds">toast · 朱砂左线</text>
+      </g>
+
+      <path class="edge" d="M430,84 L430,120"/>
+      <text x="438" y="106" class="el">点击聚焦 / 输入</text>
+      <path class="edge" d="M430,178 L430,214"/>
+      <text x="438" y="200" class="el">提交 · Enter / 发送钮</text>
+      <path class="edge" d="M430,272 L430,308"/>
+      <text x="438" y="294" class="el">依据命中 · 开始生成</text>
+      <path class="edge" d="M430,366 L430,402"/>
+      <text x="438" y="388" class="el">生成完毕</text>
+      <path class="edge" d="M530,433 C650,433 650,151 534,151"/>
+      <text x="655" y="290" text-anchor="middle" class="el">追问 · 回到输入</text>
+      <path class="edge" d="M330,245 C280,245 240,272 224,296"/>
+      <text x="252" y="268" text-anchor="middle" class="el">网络失败 / 中断</text>
+      <path class="edged" d="M140,300 C140,268 260,254 324,248"/>
+      <text x="150" y="382" text-anchor="middle" class="eld">点击重试</text>
+
+      <text x="430" y="500" text-anchor="middle" class="nds">右栏「本页引用」累计当前会话全部来源 · 追问不重置 · 宽屏 (&gt;1280px) 显示</text>
+    </svg>
+  </div>
+</section>
+
+<!-- ============ 03 文书生成流 ============ -->
+<section class="sec">
+  <div class="bar"><span class="no">03</span><h2 class="serif">文书生成 · 五步流</h2><span class="en caps">Document Flow</span></div>
+  <p class="note">线性流程，唯一必填校验在 ②；④ 期间纸面随流式逐字出现，工具栏按钮在完成后才点亮。</p>
+  <div class="board">
+    <svg viewBox="0 0 960 300">
+      <g class="node">
+        <rect class="nd" x="30" y="80" width="150" height="64" rx="2"/>
+        <text x="105" y="104" text-anchor="middle" class="ndt">① 选择类型</text>
+        <text x="105" y="126" text-anchor="middle" class="nds">剪角文件签 · 选中翻绿</text>
+      </g>
+      <g class="node">
+        <rect class="nd" x="210" y="80" width="150" height="64" rx="2"/>
+        <text x="285" y="104" text-anchor="middle" class="ndt">② 案情描述</text>
+        <text x="285" y="126" text-anchor="middle" class="nds">textarea · 必填</text>
+      </g>
+      <g class="node">
+        <rect class="nd" x="390" y="80" width="150" height="64" rx="2"/>
+        <text x="465" y="104" text-anchor="middle" class="ndt">③ 补充键值</text>
+        <text x="465" y="126" text-anchor="middle" class="nds">原告：张三 · 行可增删</text>
+      </g>
+      <g class="node">
+        <rect class="ndk" x="570" y="80" width="150" height="64" rx="2"/>
+        <text x="645" y="104" text-anchor="middle" class="ndt ndtk">④ 生成中</text>
+        <text x="645" y="126" text-anchor="middle" class="nds ndsk">铜线进度 · 纸面流式</text>
+      </g>
+      <g class="node">
+        <rect class="ndk" x="750" y="80" width="150" height="64" rx="2"/>
+        <text x="825" y="104" text-anchor="middle" class="ndt ndtk">⑤ 预览导出</text>
+        <text x="825" y="126" text-anchor="middle" class="nds ndsk">复制 / Word · toast</text>
+      </g>
+
+      <path class="edge" d="M180,112 L206,112"/>
+      <text x="193" y="102" text-anchor="middle" class="el">选择即高亮</text>
+      <path class="edge" d="M360,112 L386,112"/>
+      <text x="373" y="102" text-anchor="middle" class="el">内容非空</text>
+      <path class="edge" d="M540,112 L566,112"/>
+      <text x="553" y="102" text-anchor="middle" class="el">＋ 添加 / ✕ 删除</text>
+      <path class="edge" d="M720,112 L746,112"/>
+      <text x="733" y="102" text-anchor="middle" class="el">点击生成</text>
+
+      <!-- 错误回环 -->
+      <path class="edged" d="M285,144 C285,210 180,210 235,148"/>
+      <text x="170" y="238" text-anchor="middle" class="eld">未填写 · 红边 + ※「请输入您的需求描述」</text>
+
+      <text x="480" y="270" text-anchor="middle" class="nds">导出 Word 纯前端实现（HTML 包裹 .doc）· 复制成功 toast「已复制到剪贴板」· 3s 自动消失</text>
+    </svg>
+  </div>
+</section>
+
+<!-- ============ 04 检索流 ============ -->
+<section class="sec">
+  <div class="bar"><span class="no">04</span><h2 class="serif">案例检索 · 联动流</h2><span class="en caps">Search Flow</span></div>
+  <p class="note">三处入口都能触发搜索：回车 / 按钮 / 热搜签；筛选和翻页<b>永远保留当前条件</b>；抽屉关闭回到原列表位置。</p>
+  <div class="board">
+    <svg viewBox="0 0 960 430">
+      <g class="node">
+        <rect class="nd" x="40" y="60" width="190" height="60" rx="2"/>
+        <text x="135" y="84" text-anchor="middle" class="ndt">搜索框 · 热搜签</text>
+        <text x="135" y="104" text-anchor="middle" class="nds">输入法组合键不触发回车</text>
+      </g>
+      <g class="node">
+        <rect class="ndk" x="310" y="60" width="190" height="60" rx="2"/>
+        <text x="405" y="84" text-anchor="middle" class="ndt ndtk">结果列表</text>
+        <text x="405" y="104" text-anchor="middle" class="nds ndsk">「共 N 条」· 关键词高亮</text>
+      </g>
+      <g class="node">
+        <rect class="nd" x="310" y="190" width="190" height="60" rx="2"/>
+        <text x="405" y="214" text-anchor="middle" class="ndt">筛选面板</text>
+        <text x="405" y="234" text-anchor="middle" class="nds">案件类型 × 法院层级</text>
+      </g>
+      <g class="node">
+        <rect class="nde" x="580" y="60" width="190" height="64" rx="2"/>
+        <text x="675" y="84" text-anchor="middle" class="ndt">详情抽屉</text>
+        <text x="675" y="104" text-anchor="middle" class="nds">骨架 → 档案格 · 要旨 · 法条</text>
+      </g>
+      <g class="node">
+        <rect class="nde" x="580" y="190" width="190" height="60" rx="2"/>
+        <text x="675" y="214" text-anchor="middle" class="ndt">空结果</text>
+        <text x="675" y="234" text-anchor="middle" class="nds">虚线印章 ·「清空筛选」</text>
+      </g>
+      <g class="node">
+        <rect class="nd" x="310" y="320" width="190" height="52" rx="2"/>
+        <text x="405" y="342" text-anchor="middle" class="ndt">铅字分页</text>
+        <text x="405" y="360" text-anchor="middle" class="nds">第 x / y 页 · 页码褪灰</text>
+      </g>
+
+      <path class="edge" d="M230,90 L306,90"/>
+      <text x="268" y="80" text-anchor="middle" class="el">回车 / 检索 / 热搜签</text>
+      <path class="edged" d="M405,190 L405,124"/>
+      <text x="413" y="160" class="eld">单选变化 · 即时重搜</text>
+      <path class="edge" d="M500,90 L576,90"/>
+      <text x="538" y="80" text-anchor="middle" class="el">点击结果卡</text>
+      <path class="edged" d="M580,220 C540,220 520,200 504,124"/>
+      <text x="528" y="186" class="eld">清空筛选 · 重新搜索</text>
+      <path class="edge" d="M405,320 C405,250 380,170 375,124"/>
+      <text x="360" y="290" text-anchor="end" class="el">翻页 · 保留筛选</text>
+
+      <text x="135" y="150" text-anchor="middle" class="nds">空关键词 → 搜索框红边</text>
+      <text x="675" y="150" text-anchor="middle" class="nds">抽屉打开时列表滚动位置保留</text>
+      <text x="480" y="405" text-anchor="middle" class="nds">页码越界自动回退最后一页（如筛选后只剩 2 页）· 无命中才出现空态，初始态为引导文案</text>
+    </svg>
+  </div>
+</section>
+
+<!-- ============ 05 微交互规范 ============ -->
+<section class="sec">
+  <div class="bar"><span class="no">05</span><h2 class="serif">微交互规范</h2><span class="en caps">Micro-interactions</span></div>
+  <p class="note">所有动效只用两种缓动：150–250ms 的 ease（状态反馈）、300ms 的 ease-out（进出场）。全站不做弹跳、缩放等"活泼"动效——庄重感优先。</p>
+  <div class="board" style="padding:6px 18px 14px">
+    <div class="mi">
+      <div class="h">组件</div><div class="h">触发</div><div class="h">反馈</div><div class="h">时长</div>
+      <div class="c1">按钮</div><div>悬停</div><div class="c3">墨绿 ↔ 铜整块换色，按下下沉 1px</div><div class="c4">150ms</div>
+      <div class="c1">输入框</div><div>聚焦</div><div class="c3">右下硬投影浮现（4px 4px 0）</div><div class="c4">250ms</div>
+      <div class="c1">判例卡</div><div>悬停</div><div class="c3">左移 2px + 绿色硬投影，像抽出卷宗</div><div class="c4">200ms</div>
+      <div class="c1">文件签</div><div>点击</div><div class="c3">整块翻墨绿 + 铜色压线</div><div class="c4">200ms</div>
+      <div class="c1">详情抽屉</div><div>打开</div><div class="c3">右缘滑入 + 半透明墨绿遮罩</div><div class="c4">300ms</div>
+      <div class="c1">引用面板</div><div>首条回答完成</div><div class="c3">右栏滑入，累计本会话来源</div><div class="c4">250ms</div>
+      <div class="c1">流式光标</div><div>生成中</div><div class="c3">铜色方块闪烁，完成后消失</div><div class="c4">1s 循环</div>
+      <div class="c1">进度线</div><div>检索中</div><div class="c3">铜色线段左往右流动</div><div class="c4">1.6s 循环</div>
+      <div class="c1">toast</div><div>复制 / 导出 / 失败</div><div class="c3">浮入，铜 / 绿 / 朱左边线区分语义</div><div class="c4">3s 自动消失</div>
+      <div class="c1">空态印章</div><div>悬停</div><div class="c3">虚线印章由 -10° 轻转正</div><div class="c4">300ms</div>
+    </div>
+  </div>
+</section>
+
+<div class="foot">
+  <span>法律咨询助手 · 交互图「墨绿书房」— 悬停节点可高亮</span>
+  <span>UI 设计师专家团 · 顾界成 · 2026-12-25</span>
+</div>
+
+</body>
+</html>

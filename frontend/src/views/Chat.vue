@@ -132,7 +132,7 @@ const citeList = computed(() => {
               />
               <button
                 class="px-4 py-2 rounded-lg text-sm font-semibold text-white cursor-pointer flex-shrink-0 transition-all hover:shadow-lg"
-                :style="{ backgroundColor: 'var(--accent)' }"
+                :style="{ background: 'var(--grad)' }"
                 @click="sendAsk()"
               >
                 发送
@@ -179,7 +179,7 @@ const citeList = computed(() => {
       >
         <div class="px-4 py-3.5 text-[13px] font-semibold border-b flex items-center gap-2" :style="{ borderColor: 'var(--border)', color: 'var(--text)' }">
           本页引用
-          <span class="text-[11px] font-normal px-1.5 rounded" :style="{ color: 'var(--accent)', backgroundColor: 'rgba(201,168,76,0.15)', fontFamily: 'Consolas, monospace' }">
+          <span class="text-[11px] font-normal px-1.5 rounded" :style="{ color: 'var(--accent)', backgroundColor: 'rgba(47,93,158,0.12)', fontFamily: 'Consolas, monospace' }">
             {{ citeList.length }}
           </span>
         </div>

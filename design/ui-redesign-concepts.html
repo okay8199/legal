@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>法律咨询助手 · UI 发散设计提案</title>
+<style>
+  /* ================= 基础 ================= */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    color: #1a202c;
+    background: #fafafa;
+    line-height: 1.6;
+  }
+  h1,h2,h3,h4 { margin: 0; line-height: 1.3; }
+  p { margin: 0; }
+  button { font-family: inherit; }
+
+  /* 顶部导航 */
+  .topbar {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 32px;
+    background: rgba(255,255,255,.94);
+    border-bottom: 1px solid #e2e8f0;
+    backdrop-filter: blur(8px);
+  }
+  .topbar .brand { font-weight: 700; font-size: 15px; }
+  .topbar .brand em { font-style: normal; color: #b03a2e; }
+  .topnav { display: flex; gap: 4px; flex-wrap: wrap; }
+  .topnav a {
+    text-decoration: none; font-size: 13px; color: #4a5568;
+    padding: 6px 14px; border-radius: 999px; transition: all .2s;
+  }
+  .topnav a:hover { background: #1a202c; color: #fff; }
+  .topnav a.rec { background: #b03a2e; color: #fff; }
+
+  /* 通用段落头 */
+  .sec-head { max-width: 1080px; margin: 0 auto; padding: 64px 24px 28px; }
+  .sec-head .kick { font-size: 12px; letter-spacing: 3px; color: #a0aec0; margin-bottom: 10px; }
+  .sec-head h2 { font-size: 30px; font-weight: 800; }
+  .sec-head .sub { margin-top: 10px; color: #4a5568; font-size: 15px; max-width: 720px; }
+
+  /* ================= 现状诊断 ================= */
+  .diag-wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px 24px; display: grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap: 16px; }
+  .diag-card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 22px;
+    position: relative;
+  }
+  .diag-card .num {
+    font-family: Consolas, monospace; font-size: 13px; color: #b03a2e;
+    border: 1px solid rgba(176,58,46,.4); padding: 1px 8px; border-radius: 4px; display: inline-block; margin-bottom: 12px;
+  }
+  .diag-card h3 { font-size: 16px; margin-bottom: 8px; }
+  .diag-card p { font-size: 13px; color: #4a5568; }
+  .diag-card .fix { margin-top: 10px; font-size: 12.5px; color: #2f855a; }
+  .diag-card .fix::before { content: "→ "; font-weight: 700; }
+
+  /* ================= 方向区块公共 ================= */
+  .dir { padding-bottom: 40px; }
+  .dir-banner { padding: 56px 24px 40px; }
+  .dir-banner .inner { max-width: 1080px; margin: 0 auto; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+  .dir-banner .letter {
+    font-size: 64px; font-weight: 900; line-height: 1;
+    font-family: Georgia, serif;
+  }
+  .dir-banner h2 { font-size: 32px; font-weight: 800; }
+  .dir-banner .tagline { font-size: 15px; opacity: .75; }
+  .dir-banner .meta { width: 100%; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .dir-banner .meta span {
+    font-size: 12px; padding: 4px 12px; border-radius: 999px;
+    border: 1px solid currentColor; opacity: .85;
+  }
+  .rec-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 700; padding: 5px 14px; border-radius: 999px;
+    background: #1a202c; color: #ffd76a; letter-spacing: 1px;
+  }
+
+  /* 色板 */
+  .palette { max-width: 1080px; margin: 0 auto 26px; padding: 0 24px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .swatch { width: 132px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0,0,0,.08); background: #fff; }
+  .swatch .chip { height: 56px; }
+  .swatch .info { padding: 8px 10px; font-size: 11px; font-family: Consolas, monospace; color: #4a5568; }
+  .swatch .info b { display: block; font-family: "Microsoft YaHei"; font-size: 12px; color: #1a202c; }
+
+  /* 浏览器框 mock */
+  .browser {
+    max-width: 1080px; margin: 0 auto; border-radius: 16px; overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,.14);
+    border: 1px solid rgba(0,0,0,.08);
+  }
+  .browser .chrome {
+    display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+    background: #e9edf3; border-bottom: 1px solid rgba(0,0,0,.06);
+  }
+  .browser .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .browser .addr {
+    margin-left: 10px; font-size: 11px; font-family: Consolas, monospace;
+    color: #718096; background: #fff; border-radius: 6px; padding: 3px 14px;
+  }
+  .browser .page { min-height: 420px; }
+
+  /* 组件样例行 */
+  .comp-row { max-width: 1080px; margin: 26px auto 0; padding: 0 24px; display: grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap: 16px; }
+  .comp-card { border-radius: 14px; padding: 20px; border: 1px solid rgba(0,0,0,.08); background: #fff; }
+  .comp-card .label { font-size: 11px; letter-spacing: 2px; color: #a0aec0; margin-bottom: 14px; }
+
+  /* ================= 方向 A · 朱墨新中式 ================= */
+  #dir-a .dir-banner { background: linear-gradient(160deg, #f7f1e6, #f2e8d5); color: #26221c; border-top: 3px solid #b03a2e; }
+  #dir-a .dir-banner .letter { color: #b03a2e; }
+  .page-a {
+    background: #f7f1e6;
+    background-image: repeating-linear-gradient(0deg, rgba(38,34,28,.025) 0 1px, transparent 1px 28px);
+    padding: 52px 48px 40px; position: relative; overflow: hidden;
+  }
+  .page-a .vtext {
+    position: absolute; right: 34px; top: 46px;
+    writing-mode: vertical-rl; font-family: KaiTi, STKaiti, "Noto Serif SC", serif;
+    font-size: 17px; letter-spacing: 10px; color: rgba(38,34,28,.28);
+  }
+  .page-a .seal {
+    position: absolute; right: 92px; bottom: 52px;
+    width: 58px; height: 58px; background: #b03a2e; color: #f7f1e6;
+    display: flex; align-items: center; justify-content: center;
+    font-family: KaiTi, STKaiti, serif; font-size: 30px; font-weight: 700;
+    border-radius: 6px; transform: rotate(-6deg);
+    box-shadow: 0 6px 18px rgba(176,58,46,.35);
+  }
+  .page-a .kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; letter-spacing: 4px; color: #8a7a5c; margin-bottom: 18px;
+  }
+  .page-a .kicker::before, .page-a .kicker::after { content: ""; width: 26px; height: 1px; background: #c3b48f; }
+  .page-a h2 {
+    font-family: SimSun, "Songti SC", "Noto Serif SC", serif;
+    font-size: 42px; font-weight: 900; color: #26221c; letter-spacing: 4px;
+  }
+  .page-a h2 .zhu { color: #b03a2e; }
+  .page-a .lede { margin-top: 14px; font-size: 14.5px; color: #6b6152; max-width: 560px; }
+  .ask-a {
+    margin-top: 28px; max-width: 620px; display: flex; align-items: stretch;
+    background: #fffdf8; border: 1.5px solid #26221c; box-shadow: 6px 6px 0 rgba(176,58,46,.9);
+  }
+  .ask-a input {
+    flex: 1; min-width: 0; border: none; outline: none; padding: 14px 16px;
+    font-size: 14px; background: transparent; color: #26221c;
+  }
+  .ask-a .btn {
+    border: none; cursor: pointer; padding: 0 26px;
+    background: #b03a2e; color: #f7f1e6; font-size: 15px; font-weight: 700;
+    font-family: KaiTi, STKaiti, serif; letter-spacing: 3px;
+  }
+  .chips-a { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .chips-a span {
+    font-size: 12.5px; padding: 6px 14px; color: #6b6152;
+    border: 1px solid #cbbfa4; background: rgba(255,253,248,.7); cursor: pointer; transition: all .2s;
+  }
+  .chips-a span:hover { border-color: #b03a2e; color: #b03a2e; }
+  .stats-a { margin-top: 30px; display: flex; gap: 0; border-top: 1px solid #d8cdb2; padding-top: 18px; max-width: 620px; }
+  .stats-a .st { flex: 1; }
+  .stats-a .st + .st { border-left: 1px solid #d8cdb2; padding-left: 20px; }
+  .stats-a .n { font-family: SimSun, serif; font-size: 24px; font-weight: 900; color: #b03a2e; }
+  .stats-a .t { font-size: 12px; color: #8a7a5c; margin-top: 2px; }
+
+  /* A 聊天组件样例 */
+  .comp-a { background: #f7f1e6; }
+  .bubble-a-user {
+    margin-left: auto; max-width: 82%;
+    background: #fffdf8; border: 1px solid #26221c; padding: 10px 14px;
+    font-size: 13px; color: #26221c; box-shadow: 3px 3px 0 rgba(38,34,28,.85);
+  }
+  .bubble-a-ai {
+    max-width: 88%; background: #fffdf8; border: 1px solid #e2d7bd;
+    border-left: 3px solid #b03a2e; padding: 12px 14px; font-size: 13px; color: #3d382f;
+  }
+  .bubble-a-ai .cite {
+    margin-top: 8px; padding-top: 8px; border-top: 1px dashed #d8cdb2;
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+  .bubble-a-ai .cite i {
+    font-style: normal; font-size: 11px; padding: 2px 8px;
+    background: rgba(176,58,46,.08); color: #b03a2e; border: 1px solid rgba(176,58,46,.3);
+  }
+  .btn-row-a { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn-a-primary {
+    border: none; cursor: pointer; padding: 10px 22px; font-size: 14px;
+    background: #26221c; color: #f7f1e6; box-shadow: 4px 4px 0 rgba(176,58,46,.9);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn-a-primary:hover { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 rgba(176,58,46,.9); }
+  .btn-a-ghost {
+    border: 1px solid #26221c; background: transparent; cursor: pointer;
+    padding: 10px 22px; font-size: 14px; color: #26221c;
+  }
+  .card-a {
+    background: #fffdf8; border: 1px solid #e2d7bd; padding: 16px; cursor: pointer;
+    transition: all .2s; position: relative;
+  }
+  .card-a:hover { border-color: #b03a2e; box-shadow: 5px 5px 0 rgba(176,58,46,.18); }
+  .card-a .cn-num { font-family: SimSun, serif; font-weight: 900; color: #b03a2e; font-size: 15px; }
+  .card-a h4 { font-family: SimSun, serif; font-size: 16px; margin: 6px 0 4px; }
+  .card-a p { font-size: 12.5px; color: #6b6152; }
+
+  /* ================= 方向 B · 暗夜天平 ================= */
+  #dir-b .dir-banner { background: #0a0f1c; color: #e6edf7; border-top: 3px solid #4f7cff; }
+  #dir-b .dir-banner .letter { color: #4f7cff; }
+  #dir-b .dir-banner .meta span { border-color: rgba(230,237,247,.3); }
+  .page-b {
+    position: relative; overflow: hidden;
+    background: #0a0f1c; color: #e6edf7;
+    padding: 60px 48px 44px; min-height: 440px;
+  }
+  .page-b::before {
+    content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(500px 300px at 78% 12%, rgba(79,124,255,.22), transparent 65%),
+      radial-gradient(420px 280px at 12% 88%, rgba(34,211,238,.14), transparent 65%);
+    pointer-events: none;
+  }
+  .page-b::after {
+    content: ""; position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(230,237,247,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(230,237,247,.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse 90% 80% at 50% 40%, #000 30%, transparent 100%);
+    pointer-events: none;
+  }
+  .page-b .inner { position: relative; z-index: 1; }
+  .page-b .kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; letter-spacing: 2px; color: #22d3ee;
+    border: 1px solid rgba(34,211,238,.35); padding: 5px 14px; border-radius: 999px;
+    background: rgba(34,211,238,.06);
+  }
+  .page-b .kicker .pulse { width: 7px; height: 7px; border-radius: 50%; background: #22d3ee; animation: pb-pulse 1.8s infinite; }
+  @keyframes pb-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(34,211,238,.5); } 50% { box-shadow: 0 0 0 7px rgba(34,211,238,0); } }
+  .page-b h2 {
+    margin-top: 20px; font-size: 38px; font-weight: 800; letter-spacing: 1px;
+    background: linear-gradient(100deg, #fff 30%, #8fb0ff 70%, #22d3ee);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .page-b .lede { margin-top: 12px; color: rgba(230,237,247,.62); font-size: 14.5px; max-width: 560px; }
+  .ask-b {
+    margin-top: 28px; max-width: 640px; position: relative; border-radius: 16px;
+    background: rgba(230,237,247,.05); backdrop-filter: blur(10px);
+    border: 1px solid rgba(143,176,255,.35);
+    box-shadow: 0 0 0 1px rgba(79,124,255,.08), 0 12px 40px rgba(79,124,255,.18);
+  }
+  .ask-b .row { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; }
+  .ask-b input {
+    flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+    color: #e6edf7; font-size: 14px;
+  }
+  .ask-b input::placeholder { color: rgba(230,237,247,.35); }
+  .ask-b .btn {
+    border: none; cursor: pointer; padding: 11px 24px; border-radius: 11px;
+    font-size: 14px; font-weight: 700; color: #fff;
+    background: linear-gradient(120deg, #4f7cff, #22d3ee);
+    box-shadow: 0 6px 20px rgba(79,124,255,.45); transition: filter .2s;
+  }
+  .ask-b .btn:hover { filter: brightness(1.12); }
+  .ask-b .meta {
+    display: flex; gap: 14px; padding: 8px 18px 10px; font-size: 11px;
+    font-family: Consolas, monospace; color: rgba(230,237,247,.4);
+    border-top: 1px solid rgba(230,237,247,.08);
+  }
+  .chips-b { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .chips-b span {
+    font-size: 12.5px; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+    color: rgba(230,237,247,.7); border: 1px solid rgba(230,237,247,.15);
+    background: rgba(230,237,247,.04); transition: all .2s;
+  }
+  .chips-b span:hover { border-color: #22d3ee; color: #22d3ee; }
+  .stats-b { margin-top: 30px; display: flex; gap: 34px; }
+  .stats-b .n {
+    font-family: Consolas, monospace; font-size: 24px; font-weight: 700; color: #22d3ee;
+    text-shadow: 0 0 18px rgba(34,211,238,.5);
+  }
+  .stats-b .t { font-size: 12px; color: rgba(230,237,247,.5); margin-top: 2px; }
+
+  /* B 组件样例 */
+  .comp-b { background: #0a0f1c; border-color: rgba(230,237,247,.12); }
+  .comp-b .label { color: rgba(230,237,247,.4); }
+  .bubble-b-user {
+    margin-left: auto; max-width: 82%;
+    background: linear-gradient(120deg, rgba(79,124,255,.25), rgba(34,211,238,.16));
+    border: 1px solid rgba(143,176,255,.4); padding: 10px 14px;
+    font-size: 13px; color: #e6edf7; border-radius: 14px 14px 3px 14px;
+  }
+  .bubble-b-ai {
+    max-width: 88%; padding: 12px 14px; font-size: 13px; color: rgba(230,237,247,.88);
+    background: rgba(230,237,247,.045); border: 1px solid rgba(230,237,247,.12);
+    border-radius: 14px 14px 14px 3px; position: relative;
+  }
+  .bubble-b-ai .cite { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .bubble-b-ai .cite i {
+    font-style: normal; font-size: 11px; font-family: Consolas, monospace; padding: 2px 8px;
+    border-radius: 999px; color: #22d3ee;
+    border: 1px solid rgba(34,211,238,.35); background: rgba(34,211,238,.07);
+  }
+  .btn-b-primary {
+    border: none; cursor: pointer; padding: 10px 22px; border-radius: 11px; font-size: 14px; font-weight: 700;
+    color: #fff; background: linear-gradient(120deg, #4f7cff, #22d3ee);
+    box-shadow: 0 6px 18px rgba(79,124,255,.4);
+  }
+  .btn-b-ghost {
+    border: 1px solid rgba(230,237,247,.25); background: transparent; cursor: pointer;
+    padding: 10px 22px; border-radius: 11px; font-size: 14px; color: #e6edf7;
+  }
+  .card-b {
+    padding: 16px; border-radius: 14px; cursor: pointer;
+    background: rgba(230,237,247,.045); border: 1px solid rgba(230,237,247,.12);
+    transition: all .25s;
+  }
+  .card-b:hover { border-color: rgba(143,176,255,.6); box-shadow: 0 0 24px rgba(79,124,255,.18); transform: translateY(-2px); }
+  .card-b h4 { font-size: 15px; color: #e6edf7; margin-bottom: 4px; }
+  .card-b p { font-size: 12.5px; color: rgba(230,237,247,.55); }
+
+  /* ================= 方向 C · 编辑部 ================= */
+  #dir-c .dir-banner { background: #fff; color: #111; border-top: 3px solid #111; }
+  #dir-c .dir-banner .letter { color: #e63946; }
+  .page-c { background: #fff; color: #111; padding: 56px 48px 40px; position: relative; }
+  .page-c .rule-top { border-top: 3px solid #111; padding-top: 6px; display: flex; justify-content: space-between; font-size: 11px; font-family: Consolas, monospace; color: #888; letter-spacing: 1px; }
+  .page-c h2 {
+    margin-top: 26px;
+    font-family: SimSun, "Songti SC", serif;
+    font-size: 52px; font-weight: 900; letter-spacing: 2px; line-height: 1.22;
+  }
+  .page-c h2 .red { color: #e63946; }
+  .page-c .lede { margin-top: 14px; font-size: 14.5px; color: #555; max-width: 520px; }
+  .ask-c {
+    margin-top: 26px; max-width: 620px; display: flex; border: 2px solid #111;
+  }
+  .ask-c input { flex: 1; min-width: 0; border: none; outline: none; padding: 14px 16px; font-size: 14px; background: #fff; color: #111; }
+  .ask-c .btn {
+    border: none; cursor: pointer; padding: 0 28px; background: #111; color: #fff;
+    font-size: 14px; font-weight: 700; letter-spacing: 2px; transition: background .2s;
+  }
+  .ask-c .btn:hover { background: #e63946; }
+  .idx-c { margin-top: 34px; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .idx-c .col { padding: 14px 18px 4px; border-top: 1px solid #111; }
+  .idx-c .col + .col { border-left: 1px solid #ddd; }
+  .idx-c .no { font-family: Georgia, serif; font-size: 30px; font-weight: 900; color: #e63946; }
+  .idx-c .t { font-weight: 700; font-size: 14px; margin-top: 4px; }
+  .idx-c .d { font-size: 12px; color: #777; margin-top: 2px; }
+
+  /* C 组件样例 */
+  .comp-c { background: #fff; }
+  .bubble-c-user {
+    margin-left: auto; max-width: 82%; background: #111; color: #fff;
+    padding: 10px 14px; font-size: 13px;
+  }
+  .bubble-c-ai {
+    max-width: 88%; border: 1px solid #ddd; padding: 12px 14px; font-size: 13px; color: #222;
+  }
+  .bubble-c-ai b { border-bottom: 2px solid #e63946; }
+  .bubble-c-ai .cite { margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; font-size: 11px; color: #888; font-family: Consolas, monospace; }
+  .bubble-c-ai .cite i { font-style: normal; color: #e63946; font-weight: 700; }
+  .btn-c-primary {
+    border: none; cursor: pointer; padding: 11px 24px; font-size: 14px; font-weight: 700;
+    background: #111; color: #fff; transition: background .2s;
+  }
+  .btn-c-primary:hover { background: #e63946; }
+  .btn-c-ghost {
+    border: 2px solid #111; background: transparent; cursor: pointer; padding: 9px 22px;
+    font-size: 14px; font-weight: 700; color: #111;
+  }
+  .card-c {
+    border: 1px solid #ddd; padding: 16px; cursor: pointer; transition: all .2s; background: #fff;
+  }
+  .card-c:hover { border-color: #111; box-shadow: -6px 6px 0 #e63946; }
+  .card-c .no { font-family: Georgia, serif; font-weight: 900; font-size: 13px; color: #e63946; letter-spacing: 1px; }
+  .card-c h4 { font-family: SimSun, serif; font-size: 17px; margin: 4px 0; }
+  .card-c p { font-size: 12.5px; color: #666; }
+
+  /* ================= 落地建议 ================= */
+  .land-wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px 80px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .land-wrap { grid-template-columns: 1fr; } }
+  .land-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 26px; }
+  .land-card h3 { font-size: 17px; margin-bottom: 12px; }
+  .land-card p, .land-card li { font-size: 13.5px; color: #4a5568; }
+  .land-card ol, .land-card ul { padding-left: 20px; margin: 8px 0; }
+  .land-card li { margin-bottom: 6px; }
+  .land-card .pick {
+    margin-top: 14px; padding: 14px 16px; border-radius: 10px; font-size: 13.5px;
+    background: rgba(176,58,46,.06); border: 1px solid rgba(176,58,46,.3); color: #26221c;
+  }
+  .land-card .pick b { color: #b03a2e; }
+
+  .foot { text-align: center; padding: 24px; font-size: 12px; color: #a0aec0; border-top: 1px solid #e2e8f0; }
+</style>
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="brand">法律咨询助手 · UI 发散提案 <em>×3</em></div>
+  <div class="topnav">
+    <a href="#diagnosis">现状诊断</a>
+    <a href="#dir-a" class="rec">A · 朱墨律政 ★推荐</a>
+    <a href="#dir-b">B · 暗夜天平</a>
+    <a href="#dir-c">C · 判例编辑部</a>
+    <a href="#landing">落地建议</a>
+  </div>
+</nav>
+
+<!-- ==================== 现状诊断 ==================== -->
+<section id="diagnosis">
+  <div class="sec-head">
+    <div class="kick">DIAGNOSIS</div>
+    <h2>为什么现在的 UI 会显得"单调"</h2>
+    <p class="sub">现有视觉是标准的"律所官网风"：藏青 + 金、白底圆角卡。功底没问题，问题在于整页只有一种节奏 —— 下面 5 点是单调感的具体来源。</p>
+  </div>
+  <div class="diag-wrap">
+    <div class="diag-card">
+      <span class="num">01</span>
+      <h3>色彩出场率太低</h3>
+      <p>藏青与金色只出现在按钮、数字等零星位置，页面 90% 面积是灰白 + 浅灰描边，品牌色没有"面积"。</p>
+      <p class="fix">让主色参与大面积场景（Hero、分区底色、卡片悬停）</p>
+    </div>
+    <div class="diag-card">
+      <span class="num">02</span>
+      <h3>组件完全同质</h3>
+      <p>所有卡片都是同圆角、同边框、同阴影，首页从上到下没有视觉层级差，扫一眼找不到重点。</p>
+      <p class="fix">建立 2~3 种卡片"等级"，重要区块用强对比形态</p>
+    </div>
+    <div class="diag-card">
+      <span class="num">03</span>
+      <h3>缺少图像层次</h3>
+      <p>整站只有两个 6% 透明度的天平线描，没有真正的插画、纹理或渐变，页面是"平面"的。</p>
+      <p class="fix">每个方向引入一套装饰语言（纹理 / 光晕 / 网格）</p>
+    </div>
+    <div class="diag-card">
+      <span class="num">04</span>
+      <h3>动效只有 hover 阴影</h3>
+      <p>唯一的交互反馈是 hover 时加深阴影，页面没有"呼吸感"，AI 产品的智能感完全没体现。</p>
+      <p class="fix">加入流式光效、入场动效、状态脉冲等有目的的动效</p>
+    </div>
+    <div class="diag-card">
+      <span class="num">05</span>
+      <h3>字体只用了一个层级</h3>
+      <p>衬线体只用于标题，正文与数字全是 Inter，中文语境下"法律文书感"没有用足。</p>
+      <p class="fix">让宋体/楷体进入数字、引语、编号，拉开排版反差</p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 方向 A ==================== -->
+<section id="dir-a" class="dir">
+  <div class="dir-banner">
+    <div class="inner">
+      <div class="letter">A</div>
+      <div>
+        <h2>朱墨 · 新中式律政</h2>
+        <div class="tagline">宣纸底 × 朱砂印 × 宋体大标题 —— 把"中式法律的仪式感"做成品牌壁垒，市面上没有第二个长这样的法律 AI。</div>
+        <div class="meta">
+          <span>关键词：宣纸纹理 / 硬阴影 / 印章 / 竖排点缀</span>
+          <span>情绪：庄重、可信、有文化厚度</span>
+          <span>改造成本：中（换 Token + 少量结构）</span>
+        </div>
+        <div class="meta"><span class="rec-badge">★ 主理人推荐：差异化最强，与"引用法条"的产品卖点最契合</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="palette">
+    <div class="swatch"><div class="chip" style="background:#b03a2e"></div><div class="info"><b>朱砂</b>#B03A2E</div></div>
+    <div class="swatch"><div class="chip" style="background:#26221c"></div><div class="info"><b>墨</b>#26221C</div></div>
+    <div class="swatch"><div class="chip" style="background:#f7f1e6"></div><div class="info"><b>宣纸</b>#F7F1E6</div></div>
+    <div class="swatch"><div class="chip" style="background:#c9a84c"></div><div class="info"><b>金箔</b>#C9A84C</div></div>
+    <div class="swatch"><div class="chip" style="background:#8a7a5c"></div><div class="info"><b>灰褐</b>#8A7A5C</div></div>
+  </div>
+
+  <div class="browser">
+    <div class="chrome">
+      <span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span>
+      <span class="addr">legal.app / 首页 · 方向A</span>
+    </div>
+    <div class="page page-a">
+      <div class="vtext">法者天下之程式也 万事之仪表也</div>
+      <div class="seal">律</div>
+      <div class="kicker">智 能 法 律 服 务</div>
+      <h2>明法于行 <span class="zhu">·</span> 有据可依</h2>
+      <p class="lede">说出你的法律问题，AI 为你检索法条与类案 —— 每一个结论，都标得出处、盖得上"印章"。</p>
+      <div class="ask-a">
+        <input placeholder="描述你的法律问题，如：租房漏水房东不维修，能退租吗？">
+        <button class="btn">咨 询</button>
+      </div>
+      <div class="chips-a">
+        <span>租房纠纷 · 押金退还</span><span>劳动仲裁 · 拖欠工资</span><span>买卖合同 · 货款追讨</span><span>遗产继承 · 公证流程</span>
+      </div>
+      <div class="stats-a">
+        <div class="st"><div class="n">10,000+</div><div class="t">累计法律服务</div></div>
+        <div class="st"><div class="n">500+</div><div class="t">法律文书模板</div></div>
+        <div class="st"><div class="n">50,000+</div><div class="t">案例库收录</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="comp-row">
+    <div class="comp-card comp-a">
+      <div class="label">对话气泡 · 引用样式</div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="bubble-a-user">租房漏水房东不修，我想退租拿回押金，怎么办？</div>
+        <div class="bubble-a-ai">
+          你有权要求维修或解除合同。依据《民法典》第七百一十二条，出租人应当履行维修义务……
+          <div class="cite"><i>〔1〕民法典 §712</i><i>〔2〕类案 (2021)京01民终1234号</i></div>
+        </div>
+      </div>
+    </div>
+    <div class="comp-card comp-a">
+      <div class="label">按钮体系</div>
+      <div class="btn-row-a">
+        <button class="btn-a-primary">生成文书</button>
+        <button class="btn-a-ghost">查看依据</button>
+      </div>
+      <p style="font-size:12px; color:#8a7a5c; margin-top:12px;">实心墨块 + 朱砂硬阴影，是本方向的标志性按钮形态</p>
+    </div>
+    <div class="comp-card comp-a">
+      <div class="label">功能卡</div>
+      <div class="card-a">
+        <span class="cn-num">壹</span>
+        <h4>文书生成</h4>
+        <p>起诉状、答辩状一键成稿，纸面实时预览</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 方向 B ==================== -->
+<section id="dir-b" class="dir">
+  <div class="dir-banner">
+    <div class="inner">
+      <div class="letter">B</div>
+      <div>
+        <h2>暗夜天平 · AI 科技感</h2>
+        <div class="tagline">深空底 × 玻璃拟态 × 渐变光晕 —— 让"AI 在为你工作"这件事被看见，强调智能、实时、专业工具感。</div>
+        <div class="meta">
+          <span>关键词：玻璃拟态 / 光晕 / 网格 / 发光数据</span>
+          <span>情绪：智能、高效、前沿</span>
+          <span>改造成本：中低（主要是深色 Token + 渐变）</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="palette">
+    <div class="swatch"><div class="chip" style="background:#0a0f1c"></div><div class="info"><b>深空</b>#0A0F1C</div></div>
+    <div class="swatch"><div class="chip" style="background:#4f7cff"></div><div class="info"><b>法理蓝</b>#4F7CFF</div></div>
+    <div class="swatch"><div class="chip" style="background:#22d3ee"></div><div class="info"><b>检索青</b>#22D3EE</div></div>
+    <div class="swatch"><div class="chip" style="background:#e6edf7"></div><div class="info"><b>星图白</b>#E6EDF7</div></div>
+    <div class="swatch"><div class="chip" style="background:#ffd76a"></div><div class="info"><b>金徽</b>#FFD76A</div></div>
+  </div>
+
+  <div class="browser">
+    <div class="chrome">
+      <span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span>
+      <span class="addr">legal.app / 首页 · 方向B</span>
+    </div>
+    <div class="page page-b">
+      <div class="inner">
+        <div class="kicker"><span class="pulse"></span>AI ENGINE ONLINE · 检索引擎运行中</div>
+        <h2>让每个法律结论，都有据可查</h2>
+        <p class="lede">50,000+ 裁判案例 · 全量法条库实时检索 · 回答逐条标注来源，像专业律师一样工作。</p>
+        <div class="ask-b">
+          <div class="row">
+            <svg width="18" height="18" fill="none" stroke="rgba(230,237,247,.5)" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input placeholder="描述你的法律问题，AI 实时检索依据…">
+            <button class="btn">开始分析</button>
+          </div>
+          <div class="meta"><span>⌘ + Enter 发送</span><span>支持粘贴完整案情</span><span>来源标注 ✓ 已启用</span></div>
+        </div>
+        <div class="chips-b">
+          <span>租房押金退还</span><span>拖欠工资 · 劳动仲裁</span><span>合同违约金</span><span>交通事故赔偿</span>
+        </div>
+        <div class="stats-b">
+          <div><div class="n">50,000+</div><div class="t">案例库</div></div>
+          <div><div class="n">1,284</div><div class="t">法条索引</div></div>
+          <div><div class="n">&lt;2s</div><div class="t">平均检索耗时</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="comp-row">
+    <div class="comp-card comp-b">
+      <div class="label">对话气泡 · 引用样式</div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="bubble-b-user">离职时公司拖欠工资，如何维权？</div>
+        <div class="bubble-b-ai">
+          可先向劳动监察部门投诉，或申请劳动仲裁。依据《劳动合同法》第八十五条……
+          <div class="cite"><i>劳动合同法 §85</i><i>类案 ×3 相似度 92%</i></div>
+        </div>
+      </div>
+    </div>
+    <div class="comp-card comp-b">
+      <div class="label">按钮体系</div>
+      <div class="btn-row-a">
+        <button class="btn-b-primary">生成文书</button>
+        <button class="btn-b-ghost">查看依据</button>
+      </div>
+      <p style="font-size:12px; color:rgba(230,237,247,.45); margin-top:12px;">渐变主按钮自带光晕，是暗色方向的视觉锚点</p>
+    </div>
+    <div class="comp-card comp-b">
+      <div class="label">功能卡（悬停发光）</div>
+      <div class="card-b">
+        <h4>案例检索</h4>
+        <p>按案由、法院层级组合筛选相似判例</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 方向 C ==================== -->
+<section id="dir-c" class="dir">
+  <div class="dir-banner">
+    <div class="inner">
+      <div class="letter">C</div>
+      <div>
+        <h2>判例 · 编辑部杂志风</h2>
+        <div class="tagline">纯白 × 超大宋体 × 一抹红 —— 用编辑排版的"反差"取胜，成本最低、气质高级，像一本严肃的法律刊物。</div>
+        <div class="meta">
+          <span>关键词：报刊网格 / 编号 / 黑白 + 红</span>
+          <span>情绪：理性、锐利、专业刊物感</span>
+          <span>改造成本：低（几乎只改排版与色板）</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="palette">
+    <div class="swatch"><div class="chip" style="background:#111"></div><div class="info"><b>刊黑</b>#111111</div></div>
+    <div class="swatch"><div class="chip" style="background:#fff; border-bottom:1px solid #eee"></div><div class="info"><b>纸白</b>#FFFFFF</div></div>
+    <div class="swatch"><div class="chip" style="background:#e63946"></div><div class="info"><b>判例红</b>#E63946</div></div>
+    <div class="swatch"><div class="chip" style="background:#888"></div><div class="info"><b>注灰</b>#888888</div></div>
+  </div>
+
+  <div class="browser">
+    <div class="chrome">
+      <span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span>
+      <span class="addr">legal.app / 首页 · 方向C</span>
+    </div>
+    <div class="page page-c">
+      <div class="rule-top"><span>AI LEGAL WEEKLY · 智能法律服务</span><span>VOL.2026</span></div>
+      <h2>把法律，<br>说得<span class="red">像人话</span>。</h2>
+      <p class="lede">咨询、检索、文书，一站式完成 —— 每个回答都标注法律依据，复杂条款翻译成大白话。</p>
+      <div class="ask-c">
+        <input placeholder="描述你的法律问题…">
+        <button class="btn">提 问</button>
+      </div>
+      <div class="idx-c">
+        <div class="col"><div class="no">01</div><div class="t">法律咨询</div><div class="d">AI 对话分析案情，逐条标注来源</div></div>
+        <div class="col"><div class="no">02</div><div class="t">文书生成</div><div class="d">起诉状、答辩状一键成稿</div></div>
+        <div class="col"><div class="no">03</div><div class="t">案例检索</div><div class="d">组合筛选，定位最相近判例</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="comp-row">
+    <div class="comp-card comp-c">
+      <div class="label">对话气泡 · 引用样式</div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="bubble-c-user">借款给别人没写借条，只有转账记录，能要回来吗？</div>
+        <div class="bubble-c-ai">
+          可以起诉，转账凭证 + 聊天记录可形成证据链。依据《民法典》第六百六十七条……
+          <div class="cite"><i>[1]</i> 民法典 §667 &nbsp; <i>[2]</i> 类案 (2020)沪01民终5678号</div>
+        </div>
+      </div>
+    </div>
+    <div class="comp-card comp-c">
+      <div class="label">按钮体系</div>
+      <div class="btn-row-a">
+        <button class="btn-c-primary">生成文书</button>
+        <button class="btn-c-ghost">查看依据</button>
+      </div>
+      <p style="font-size:12px; color:#888; margin-top:12px;">黑块按钮，悬停整块变红 —— 反差即品牌</p>
+    </div>
+    <div class="comp-card comp-c">
+      <div class="label">功能卡（悬停红投影）</div>
+      <div class="card-c">
+        <div class="no">NO.02</div>
+        <h4>案例检索</h4>
+        <p>按案由、法院层级组合筛选</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 落地建议 ==================== -->
+<section id="landing">
+  <div class="sec-head">
+    <div class="kick">IMPLEMENTATION</div>
+    <h2>怎么落到你的 Vue 项目里</h2>
+    <p class="sub">好消息：现有代码的视觉全部走 style.css 里的 CSS 变量（--primary / --accent / --bg…），换肤的地基已经打好。</p>
+  </div>
+  <div class="land-wrap">
+    <div class="land-card">
+      <h3>落地路径（选定方向后）</h3>
+      <ol>
+        <li><b>Token 层</b>：重写 style.css 的 CSS 变量 + 新增纹理/阴影变量，全局底色一步到位；</li>
+        <li><b>骨架层</b>：App.vue 顶栏、Home.vue Hero 换新结构（装饰元素、字体层级）；</li>
+        <li><b>组件层</b>：按钮、卡片、聊天气泡、引用标签按新语言重绘，各页面共享；</li>
+        <li><b>细节层</b>：动效（流式光效 / 印章盖章 / 悬停投影）逐页补齐，深浅色模式同步适配。</li>
+      </ol>
+      <p>预计涉及：style.css、App.vue、Home.vue、Chat.vue、ChatMessage.vue、DocumentGenerate.vue、CaseSearch.vue、Login/Register.vue。</p>
+    </div>
+    <div class="land-card">
+      <h3>三方向怎么选</h3>
+      <ul>
+        <li><b>A 朱墨律政</b> —— 差异化最强、最"像品牌"，适合想让产品有辨识度的场景；</li>
+        <li><b>B 暗夜天平</b> —— 最能体现 AI 能力，适合强调"智能工具"的定位；</li>
+        <li><b>C 判例编辑部</b> —— 成本最低、最快见效，适合先要"不平庸"再慢慢打磨。</li>
+      </ul>
+      <div class="pick">
+        主理人建议：<b>以 A 为主线</b>，聊天界面可局部借用 B 的"检索中"动效表达 AI 感 —— 文化仪式感负责品牌，科技动效负责产品力。
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="foot">法律咨询助手 · UI 发散设计提案 — 由 UI 设计师专家团 · 顾界成 出品 · 2026-12-25</div>
+
+</body>
+</html>

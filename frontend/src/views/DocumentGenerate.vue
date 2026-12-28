@@ -130,7 +130,7 @@ function exportWord() {
               @click="selectedType = t.type"
               class="py-3 px-1 text-center rounded-lg cursor-pointer transition-all border"
               :style="selectedType === t.type
-                ? { borderColor: 'var(--primary)', backgroundColor: 'rgba(26,54,93,0.05)' }
+                ? { borderColor: 'var(--primary)', backgroundColor: 'rgba(30,58,110,0.05)' }
                 : { borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }"
             >
               <svg
@@ -203,7 +203,7 @@ function exportWord() {
           >＋ 添加一项信息</button>
         </div>
 
-        <div v-if="error" class="text-sm p-3 rounded-lg" style="color: #dc2626; background-color: rgba(220, 38, 38, 0.1);">
+        <div v-if="error" class="text-sm p-3 rounded-lg" style="color: #b91c1c; background-color: rgba(185, 28, 28, 0.08);">
           {{ error }}
         </div>
 
@@ -211,7 +211,7 @@ function exportWord() {
           @click="handleGenerate"
           :disabled="isStreaming || !query.trim()"
           class="w-full py-2.5 rounded-lg text-white font-semibold text-sm transition-all disabled:opacity-50 cursor-pointer hover:shadow-lg"
-          :style="{ backgroundColor: 'var(--accent)', boxShadow: '0 4px 14px rgba(201,168,76,0.35)' }"
+          :style="{ background: 'var(--grad)', boxShadow: '0 4px 14px rgba(30,58,110,0.3)' }"
         >
           <span v-if="isStreaming" class="inline-block w-3.5 h-3.5 mr-1 align-[-2px] border-2 border-white/40 border-t-white rounded-full" style="animation: spin 0.7s linear infinite"></span>
           {{ isStreaming ? '生成中...' : '生成文书' }}
@@ -293,7 +293,7 @@ function exportWord() {
             >
               <span
                 class="flex-shrink-0 min-w-[18px] h-[18px] rounded flex items-center justify-center text-[11px] font-semibold"
-                :style="{ backgroundColor: 'rgba(201,168,76,0.18)', color: 'var(--accent)' }"
+                :style="{ backgroundColor: 'rgba(47,93,158,0.18)', color: 'var(--accent)' }"
               >{{ i + 1 }}</span>
               <div class="min-w-0">
                 <b :style="{ color: 'var(--text)' }">{{ ref.title || `来源 ${i + 1}` }}</b>

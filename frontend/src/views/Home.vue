@@ -28,7 +28,7 @@ const quickChips = [
     <section
       class="relative overflow-hidden border-b"
       :style="{
-        background: 'linear-gradient(180deg, rgba(26,54,93,0.04), rgba(26,54,93,0) 70%)',
+        background: 'linear-gradient(180deg, rgba(30,58,110,0.04), rgba(30,58,110,0) 70%)',
         borderColor: 'var(--border)',
       }"
     >
@@ -51,8 +51,8 @@ const quickChips = [
           class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs tracking-wider mb-6"
           :style="{
             color: 'var(--accent)',
-            backgroundColor: 'rgba(201,168,76,0.1)',
-            border: '1px solid rgba(201,168,76,0.35)',
+            backgroundColor: 'rgba(47,93,158,0.1)',
+            border: '1px solid rgba(47,93,158,0.35)',
           }"
         >
           <span class="w-1.5 h-1.5 rounded-full" :style="{ backgroundColor: 'var(--accent)' }"></span>
@@ -70,7 +70,7 @@ const quickChips = [
         <!-- 中央提问框 -->
         <div
           class="max-w-2xl mx-auto flex items-center gap-2.5 p-2 pl-4 rounded-xl bg-white"
-          :style="{ border: '2px solid var(--primary)', boxShadow: '0 8px 24px rgba(26,54,93,0.1)' }"
+          :style="{ border: '2px solid var(--primary)', boxShadow: '0 8px 24px rgba(30,58,110,0.1)' }"
         >
           <svg class="w-5 h-5 flex-shrink-0" style="color: var(--text-muted)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -85,7 +85,7 @@ const quickChips = [
           />
           <button
             class="px-5 py-2.5 rounded-lg text-sm font-semibold text-white cursor-pointer transition-all hover:shadow-lg flex-shrink-0"
-            :style="{ backgroundColor: 'var(--accent)', boxShadow: '0 4px 14px rgba(201,168,76,0.4)' }"
+            :style="{ background: 'var(--grad)', boxShadow: '0 6px 16px rgba(30,58,110,0.35)' }"
             @click="startAsk"
           >
             开始咨询
@@ -170,8 +170,8 @@ const quickChips = [
             <div class="text-xs tracking-widest mb-2" :style="{ color: 'var(--accent)' }">AI 回答</div>
             <strong :style="{ color: 'var(--primary)' }">你有权要求维修或解除合同。</strong>依据《民法典》第七百一十二条，出租人应当履行维修义务；经催告仍不履行的，你可以自行维修并由房东承担费用，漏水严重影响居住的还可以解除合同、要求退还押金。建议先书面催告并保留照片、聊天记录等证据。如房东拒不配合，可向房屋所在地法院起诉。
             <div class="mt-3 pt-3 text-xs space-y-1" :style="{ borderTop: '1px dashed var(--border)', color: 'var(--text-secondary)' }">
-              <div><span class="inline-flex w-4 h-4 rounded items-center justify-center mr-1 text-[11px] font-semibold" :style="{ backgroundColor: 'rgba(201,168,76,0.18)', color: 'var(--accent)' }">1</span>《民法典》第七百一十二条 · 维修义务</div>
-              <div><span class="inline-flex w-4 h-4 rounded items-center justify-center mr-1 text-[11px] font-semibold" :style="{ backgroundColor: 'rgba(201,168,76,0.18)', color: 'var(--accent)' }">2</span>类案 (2021)京01民终1234号 · 催告后解除合同获支持</div>
+              <div><span class="inline-flex w-4 h-4 rounded items-center justify-center mr-1 text-[11px] font-semibold" :style="{ backgroundColor: 'rgba(47,93,158,0.18)', color: 'var(--accent)' }">1</span>《民法典》第七百一十二条 · 维修义务</div>
+              <div><span class="inline-flex w-4 h-4 rounded items-center justify-center mr-1 text-[11px] font-semibold" :style="{ backgroundColor: 'rgba(47,93,158,0.18)', color: 'var(--accent)' }">2</span>类案 (2021)京01民终1234号 · 催告后解除合同获支持</div>
             </div>
           </div>
         </div>
@@ -197,7 +197,7 @@ const quickChips = [
         @mouseenter="$event.currentTarget.style.boxShadow = 'var(--shadow-lg)'"
         @mouseleave="$event.currentTarget.style.boxShadow = 'var(--shadow-sm)'"
       >
-        <div class="w-12 h-12 rounded-lg flex items-center justify-center mb-4 transition-colors" :style="{ backgroundColor: 'rgba(26,54,93,0.08)', color: 'var(--primary)' }">
+        <div class="w-12 h-12 rounded-lg flex items-center justify-center mb-4 transition-colors" :style="{ backgroundColor: 'rgba(30,58,110,0.08)', color: 'var(--primary)' }">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" :d="f.icon" />
           </svg>
@@ -220,16 +220,16 @@ const quickChips = [
       <router-link
         v-if="auth.isLoggedIn"
         to="/chat"
-        class="inline-flex items-center gap-2 px-7 py-3 rounded-lg text-sm font-semibold text-white no-underline transition-all hover:shadow-xl"
-        :style="{ backgroundColor: 'var(--accent)', boxShadow: '0 4px 14px rgba(201,168,76,0.4)' }"
+        class="inline-flex items-center gap-2 px-7 py-3 rounded-lg text-sm font-semibold no-underline transition-all hover:shadow-xl"
+        :style="{ backgroundColor: '#ffffff', color: 'var(--primary)', boxShadow: '0 6px 18px rgba(0,0,0,0.25)' }"
       >
         进入咨询
       </router-link>
       <router-link
         v-else
         to="/register"
-        class="inline-flex items-center gap-2 px-7 py-3 rounded-lg text-sm font-semibold text-white no-underline transition-all hover:shadow-xl"
-        :style="{ backgroundColor: 'var(--accent)', boxShadow: '0 4px 14px rgba(201,168,76,0.4)' }"
+        class="inline-flex items-center gap-2 px-7 py-3 rounded-lg text-sm font-semibold no-underline transition-all hover:shadow-xl"
+        :style="{ backgroundColor: '#ffffff', color: 'var(--primary)', boxShadow: '0 6px 18px rgba(0,0,0,0.25)' }"
       >
         免费注册
       </router-link>

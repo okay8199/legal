@@ -104,7 +104,7 @@ async function copyContent() {
               >
                 <span
                   class="flex-shrink-0 min-w-[18px] h-[18px] rounded flex items-center justify-center text-[11px] font-semibold"
-                  :style="{ backgroundColor: 'rgba(201,168,76,0.18)', color: 'var(--accent)' }"
+                  :style="{ backgroundColor: 'rgba(47,93,158,0.18)', color: 'var(--accent)' }"
                 >{{ i + 1 }}</span>
                 <div class="min-w-0">
                   <div class="font-medium" :style="{ color: 'var(--text)' }">{{ src.title || `来源 ${i + 1}` }}</div>

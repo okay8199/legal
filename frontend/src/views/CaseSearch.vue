@@ -104,7 +104,7 @@ function handleKeydown(e) {
           @click="doSearch()"
           :disabled="loading"
           class="px-7 py-3 rounded-xl text-white font-semibold text-sm transition-all disabled:opacity-50 cursor-pointer hover:shadow-lg"
-          :style="{ backgroundColor: 'var(--accent)', boxShadow: '0 4px 14px rgba(201,168,76,0.35)' }"
+          :style="{ background: 'var(--grad)', boxShadow: '0 4px 14px rgba(30,58,110,0.3)' }"
         >
           检 索
         </button>
@@ -142,20 +142,20 @@ function handleKeydown(e) {
         <div class="py-2.5 border-t" :style="{ borderColor: 'var(--border)' }">
           <div class="text-xs mb-1.5" :style="{ color: 'var(--text-muted)' }">案件类型</div>
           <label class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
-            <input type="radio" value="" v-model="caseTypeFilter" @change="searched && doSearch()" class="accent-[#1a365d]" /> 全部
+            <input type="radio" value="" v-model="caseTypeFilter" @change="searched && doSearch()" class="accent-[#1e3a6e]" /> 全部
           </label>
           <label v-for="t in caseTypeOptions" :key="t" class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
-            <input type="radio" :value="t" v-model="caseTypeFilter" @change="searched && doSearch()" class="accent-[#1a365d]" /> {{ t }}
+            <input type="radio" :value="t" v-model="caseTypeFilter" @change="searched && doSearch()" class="accent-[#1e3a6e]" /> {{ t }}
           </label>
         </div>
 
         <div class="py-2.5 border-t" :style="{ borderColor: 'var(--border)' }">
           <div class="text-xs mb-1.5" :style="{ color: 'var(--text-muted)' }">法院层级</div>
           <label class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
-            <input type="radio" value="" v-model="courtFilter" @change="searched && doSearch()" class="accent-[#1a365d]" /> 全部
+            <input type="radio" value="" v-model="courtFilter" @change="searched && doSearch()" class="accent-[#1e3a6e]" /> 全部
           </label>
           <label v-for="c in courtOptions" :key="c" class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
-            <input type="radio" :value="c" v-model="courtFilter" @change="searched && doSearch()" class="accent-[#1a365d]" /> {{ c }}
+            <input type="radio" :value="c" v-model="courtFilter" @change="searched && doSearch()" class="accent-[#1e3a6e]" /> {{ c }}
           </label>
         </div>
       </div>
@@ -163,7 +163,7 @@ function handleKeydown(e) {
       <!-- 右侧：结果 -->
       <div class="min-w-0">
         <!-- 错误提示 -->
-        <div v-if="error" class="text-sm p-3 rounded-lg mb-4" style="color: #dc2626; background-color: rgba(220, 38, 38, 0.1);">
+        <div v-if="error" class="text-sm p-3 rounded-lg mb-4" style="color: #b91c1c; background-color: rgba(185, 28, 28, 0.08);">
           {{ error }}
         </div>
 
@@ -204,7 +204,7 @@ function handleKeydown(e) {
           >
             <div class="flex items-start justify-between gap-3 mb-2">
               <h3 class="font-semibold text-[15px] leading-relaxed m-0" :style="{ color: 'var(--text)' }">{{ caseItem.title || '无标题' }}</h3>
-              <span class="flex-shrink-0 text-xs px-2 py-0.5 rounded" :style="{ color: 'var(--primary)', backgroundColor: 'rgba(26,54,93,0.07)' }">
+              <span class="flex-shrink-0 text-xs px-2 py-0.5 rounded" :style="{ color: 'var(--primary)', backgroundColor: 'rgba(30,58,110,0.07)' }">
                 {{ caseItem.case_type || '其他' }}
               </span>
             </div>
@@ -251,11 +251,11 @@ function handleKeydown(e) {
         v-if="showDetail"
         @click.self="closeDetail"
         class="fixed inset-0 z-50 flex justify-end"
-        style="background-color: rgba(15,36,64,0.45);"
+        style="background-color: rgba(20,42,82,0.45);"
       >
         <div
           class="w-full sm:w-[560px] h-full overflow-y-auto p-6 sm:p-7"
-          :style="{ backgroundColor: 'var(--bg)', color: 'var(--text)', boxShadow: '-12px 0 40px rgba(15,36,64,0.25)' }"
+          :style="{ backgroundColor: 'var(--bg)', color: 'var(--text)', boxShadow: '-12px 0 40px rgba(20,42,82,0.25)' }"
         >
           <div class="flex items-start justify-between gap-3 pb-3.5 mb-4 border-b" :style="{ borderColor: 'var(--border)' }">
             <h3 class="font-serif text-base font-bold leading-relaxed m-0">{{ detail?.title || '案例详情' }}</h3>
@@ -300,7 +300,7 @@ function handleKeydown(e) {
                   v-for="(law, i) in detail.laws"
                   :key="i"
                   class="inline-flex px-2.5 py-1 rounded-md mr-1.5 mb-1.5 text-xs"
-                  :style="{ backgroundColor: 'rgba(26,54,93,0.06)', border: '1px solid rgba(26,54,93,0.15)', color: 'var(--primary)' }"
+                  :style="{ backgroundColor: 'rgba(30,58,110,0.06)', border: '1px solid rgba(30,58,110,0.15)', color: 'var(--primary)' }"
                 >{{ law }}</span>
               </div>
             </div>

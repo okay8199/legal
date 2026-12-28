@@ -93,7 +93,7 @@ function timeLabel(s) {
           @click="selectSession(s.session_id)"
           class="flex items-center gap-2 px-3 py-2 rounded-lg mb-0.5 cursor-pointer transition-colors group"
           :style="{
-            backgroundColor: chat.currentSessionId === s.session_id ? 'rgba(26,54,93,0.08)' : 'transparent',
+            backgroundColor: chat.currentSessionId === s.session_id ? 'rgba(30,58,110,0.08)' : 'transparent',
             boxShadow: chat.currentSessionId === s.session_id ? 'inset 2px 0 0 var(--accent)' : 'none',
             color: 'var(--text)',
           }"

@@ -5,7 +5,7 @@ const auth = useAuthStore()
 </script>
 
 <template>
-  <div class="min-h-screen" :style="{ backgroundColor: 'var(--bg)' }">
+  <div class="min-h-screen" :style="{ backgroundColor: 'var(--bg-page)' }">
     <!-- 顶部导航栏 -->
     <header class="app-header-bg border-b sticky top-0 z-50 backdrop-blur-sm" :style="{ borderColor: 'var(--border)' }">
       <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">

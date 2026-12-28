@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>法律咨询助手 · 可交互原型 — 现代清爽版</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #e9edf3;
+    --card: #ffffff;
+    --ink: #10141b;
+    --gray: #55606e;
+    --gray-2: #8a94a2;
+    --line: #e1e6ee;
+    --brand: #1e3a6e;
+    --brand-2: #2f5d9e;
+    --brand-soft: #e8edf6;
+    --mint: #0e7c5f;  --mint-soft: #e1f1ea;
+    --amber: #b07a10; --amber-soft: #f9efdb;
+    --rose: #b04a2e;  --rose-soft: #f7eae3;
+    --err: #b91c1c; --ok: #15803d;
+    --sh-1: 0 2px 10px rgba(16,20,27,.05);
+    --sh-2: 0 14px 40px rgba(30,48,80,.13);
+    --r-lg: 24px; --r-md: 16px; --r-sm: 10px;
+    --grad: linear-gradient(135deg, #1e3a6e, #2f5d9e);
+  }
+  body {
+    margin: 0; font-family: "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(560px 320px at 88% -6%, rgba(30,58,110,.09), transparent 70%),
+      radial-gradient(480px 300px at -4% 34%, rgba(14,124,95,.07), transparent 70%);
+  }
+  h1,h2,h3,h4 { margin: 0; line-height: 1.4; font-weight: 800; }
+  p { margin: 0; }
+  .serif, .mono { font-family: inherit; }
+  .mono { font-family: "SF Mono", Consolas, monospace; }
+  .caps { letter-spacing: .2em; font-size: 11px; font-weight: 600; }
+  a { cursor: pointer; }
+
+  /* ============ 通用控件 ============ */
+  .btn {
+    border: none; cursor: pointer; font-size: 14px; font-weight: 600;
+    padding: 12px 26px; border-radius: 14px; transition: all .18s ease; font-family: inherit;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--grad); color: #fff; box-shadow: 0 6px 18px rgba(30,58,110,.35); }
+  .btn-primary:hover { box-shadow: 0 8px 24px rgba(30,58,110,.45); transform: translateY(-1px); }
+  .btn-primary[disabled] { background: #b6c0d1; box-shadow: none; cursor: not-allowed; transform: none; }
+  .btn-soft { background: var(--brand-soft); color: var(--brand); }
+  .btn-soft:hover { background: #d9e2f0; }
+  .btn-ghost { background: var(--card); color: var(--ink); border: 1.5px solid var(--line); }
+  .btn-ghost:hover { border-color: var(--brand); color: var(--brand); }
+  .btn-text { background: none; border: none; padding: 6px 4px; color: var(--brand); font-weight: 600; font-size: 13.5px; border-radius: 8px; transition: background .15s; }
+  .btn-text:hover { background: var(--brand-soft); }
+  .btn .spin { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ===== 浮动导航 ===== */
+  .masthead { position: sticky; top: 12px; z-index: 50; width: min(1120px, calc(100% - 32px)); margin: 12px auto 0;
+    background: rgba(255,255,255,.86); backdrop-filter: blur(14px); border-radius: 18px; box-shadow: var(--sh-1); border: 1px solid rgba(255,255,255,.6); }
+  .masthead .in { padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .masthead .logo { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .masthead .logo .mark { width: 34px; height: 34px; border-radius: 11px; background: var(--grad); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; box-shadow: 0 4px 12px rgba(30,58,110,.35); }
+  .masthead .logo .zh { font-size: 16px; font-weight: 800; }
+  .masthead nav { display: flex; gap: 4px; }
+  .masthead nav a { text-decoration: none; font-size: 13.5px; color: var(--gray); padding: 8px 16px; border-radius: 999px; transition: all .15s; font-weight: 500; }
+  .masthead nav a:hover { color: var(--ink); background: #e9edf4; }
+  .masthead nav a.on { color: var(--brand); background: var(--brand-soft); font-weight: 700; }
+  .masthead .auth { display: flex; align-items: center; gap: 8px; }
+  .masthead .auth .hi { font-size: 13px; color: var(--gray); }
+  .masthead .auth .hi b { color: var(--brand); }
+
+  main { position: relative; z-index: 1; width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+  .page { display: none; }
+  .page.on { display: block; animation: pg-in .3s ease; }
+  @keyframes pg-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* ============ 首页 ============ */
+  .hero { text-align: center; padding: 72px 20px 40px; }
+  .hero .pill { display: inline-flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 7px 18px; font-size: 12.5px; color: var(--brand); font-weight: 600; box-shadow: var(--sh-1); }
+  .hero .pill i { font-style: normal; width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px rgba(14,124,95,.15); }
+  .hero h1 { margin-top: 22px; font-size: 46px; font-weight: 900; letter-spacing: 1px; line-height: 1.35; }
+  .hero h1 em { font-style: normal; color: var(--brand); }
+  .hero .sub { margin-top: 14px; font-size: 15.5px; color: var(--gray); }
+  .askbar { margin: 34px auto 0; max-width: 640px; display: flex; align-items: center; gap: 10px;
+    background: var(--card); border: 1.5px solid var(--line); border-radius: 22px; padding: 10px 10px 10px 22px;
+    box-shadow: var(--sh-2); transition: border-color .2s, box-shadow .2s; }
+  .askbar:focus-within { border-color: var(--brand); box-shadow: 0 14px 44px rgba(30,58,110,.18); }
+  .askbar.shake { animation: shake .4s; border-color: var(--err); }
+  @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .askbar svg { flex-shrink: 0; color: var(--gray-2); }
+  .askbar input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 15px; color: var(--ink); font-family: inherit; }
+  .askbar input::placeholder { color: var(--gray-2); }
+  .askbar button { border: none; cursor: pointer; padding: 13px 30px; border-radius: 15px; background: var(--grad); color: #fff; font-size: 14.5px; font-weight: 700; font-family: inherit; box-shadow: 0 6px 16px rgba(30,58,110,.35); transition: all .18s; }
+  .askbar button:hover { transform: translateY(-1px); box-shadow: 0 9px 22px rgba(30,58,110,.42); }
+  .try { margin-top: 20px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .try a { font-size: 13px; color: var(--gray); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 7px 18px; text-decoration: none; transition: all .15s; box-shadow: var(--sh-1); }
+  .try a:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+
+  /* 数据条 */
+  .statcard { margin: 26px auto 0; max-width: 760px; background: var(--card); border-radius: var(--r-md); box-shadow: var(--sh-1); border: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); }
+  .statcard .st { padding: 18px 10px; display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+  .statcard .st + .st { border-left: 1px solid var(--line); }
+  .statcard .n { font-size: 24px; font-weight: 900; color: var(--brand); }
+  .statcard .n i { font-style: normal; font-size: 14px; }
+  .statcard .t { font-size: 12.5px; color: var(--gray); }
+
+  /* 功能卡 */
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 34px; }
+  .feature { background: var(--card); border-radius: 20px; padding: 28px 26px 24px; box-shadow: var(--sh-1); border: 1px solid var(--line); cursor: pointer; transition: all .22s ease; }
+  .feature:hover { transform: translateY(-5px); box-shadow: var(--sh-2); }
+  .feature .ic { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+  .feature .ic svg { width: 22px; height: 22px; }
+  .feature.c1 .ic { background: var(--brand-soft); color: var(--brand); }
+  .feature.c2 .ic { background: var(--mint-soft); color: var(--mint); }
+  .feature.c3 .ic { background: var(--amber-soft); color: var(--amber); }
+  .feature h3 { font-size: 17px; margin-bottom: 6px; }
+  .feature .d { font-size: 13px; color: var(--gray); line-height: 1.7; }
+  .feature .go { margin-top: 14px; font-size: 12.5px; color: var(--brand); font-weight: 600; display: flex; align-items: center; gap: 4px; opacity: 0; transform: translateX(-6px); transition: all .2s; }
+  .feature:hover .go { opacity: 1; transform: none; }
+
+  /* 回答示例 */
+  .demoQA { margin: 40px auto 0; max-width: 820px; background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-2); border: 1px solid var(--line); padding: 30px 34px; }
+  .demoQA .cap { font-size: 12px; color: var(--gray-2); letter-spacing: 2px; font-weight: 600; text-align: center; margin-bottom: 20px; }
+  .bubble-u { margin-left: auto; max-width: 75%; background: var(--grad); color: #fff; padding: 12px 18px; border-radius: 18px 18px 4px 18px; font-size: 14px; line-height: 1.7; width: fit-content; }
+  .bubble-a { max-width: 92%; background: #f0f2f7; border-radius: 4px 18px 18px 18px; padding: 16px 20px; margin-top: 14px; font-size: 14px; line-height: 1.85; }
+  .bubble-a b { color: var(--ink); }
+  .bubble-a .lawtag { display: inline-block; background: var(--brand-soft); color: var(--brand); font-size: 12.5px; padding: 1px 8px; border-radius: 6px; font-weight: 600; }
+  .srcline { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .srcline span { font-size: 12px; color: var(--gray); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
+
+  .cta-band { margin: 44px auto 60px; max-width: 820px; background: var(--grad); border-radius: var(--r-lg); color: #fff; text-align: center; padding: 40px 30px; box-shadow: 0 18px 44px rgba(30,58,110,.35); }
+  .cta-band h2 { font-size: 24px; }
+  .cta-band p { margin-top: 8px; font-size: 14px; opacity: .85; }
+  .cta-band button { margin-top: 20px; background: #fff; color: var(--brand); border: none; padding: 13px 34px; border-radius: 14px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; box-shadow: 0 8px 20px rgba(0,0,0,.15); transition: transform .18s; }
+  .cta-band button:hover { transform: translateY(-2px); }
+
+  /* ============ 登录 ============ */
+  .login-wrap { max-width: 420px; margin: 70px auto; background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-2); padding: 40px 42px 36px; }
+  .login-wrap .mark { width: 46px; height: 46px; border-radius: 15px; background: var(--grad); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 19px; margin-bottom: 18px; }
+  .login-wrap h2 { font-size: 24px; }
+  .login-wrap .hint { margin-top: 8px; font-size: 12.5px; color: var(--gray); }
+  .login-wrap .hint b { color: var(--brand); font-weight: 600; }
+  .fld { display: flex; align-items: center; background: #e9edf3; border: 1.5px solid transparent; border-radius: 14px; margin: 18px 0 0; transition: all .2s; }
+  .fld:focus-within { background: #fff; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(30,58,110,.1); }
+  .fld .lb { padding: 0 16px; font-size: 12.5px; color: var(--gray-2); font-weight: 600; }
+  .fld input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; padding: 14px 16px 14px 0; font-size: 14.5px; color: var(--ink); font-family: inherit; }
+  .fld.err { border-color: var(--err); background: #fef2f2; }
+  .err-msg { font-size: 12.5px; color: var(--err); margin: 8px 0 0; min-height: 18px; }
+  .login-wrap .btn { width: 100%; margin-top: 14px; }
+
+  /* ============ 聊天 ============ */
+  .chatwrap { display: grid; grid-template-columns: 240px 1fr; gap: 0; margin-top: 16px; min-height: calc(100vh - 120px); background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); border: 1px solid var(--line); overflow: hidden; }
+  .side { background: #f2f4f8; border-right: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; }
+  .side .newq { width: 100%; }
+  .sesslist { margin-top: 12px; overflow-y: auto; }
+  .sess { padding: 12px 14px; border-radius: 12px; cursor: pointer; transition: all .15s; margin-bottom: 4px; }
+  .sess:hover { background: #e2e8f1; }
+  .sess.on { background: var(--brand-soft); }
+  .sess .t { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+  .sess .m { font-size: 10.5px; color: var(--gray-2); margin-top: 2px; }
+  .sess.on .m { color: var(--brand); }
+  .chatmain { display: flex; min-width: 0; }
+  .chatcol { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .msgs { flex: 1; overflow-y: auto; padding: 30px 34px 16px; max-height: calc(100vh - 250px); }
+  .empty-chat { text-align: center; padding: 70px 20px 30px; }
+  .empty-chat .mark { width: 54px; height: 54px; border-radius: 18px; background: var(--grad); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px; margin: 0 auto 16px; box-shadow: 0 10px 24px rgba(30,58,110,.3); }
+  .empty-chat h3 { font-size: 21px; }
+  .empty-chat p { margin-top: 6px; font-size: 13.5px; color: var(--gray); }
+  .echips { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 560px; margin-left: auto; margin-right: auto; }
+  .echips .chip { font-size: 13px; padding: 9px 18px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--gray); cursor: pointer; transition: all .15s; box-shadow: var(--sh-1); }
+  .echips .chip:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+  .bubble-u-msg { margin-left: auto; max-width: 70%; background: var(--grad); color: #fff; padding: 11px 17px; border-radius: 18px 18px 4px 18px; font-size: 14.5px; line-height: 1.7; width: fit-content; margin-top: 8px; }
+  .bubble-a-msg { max-width: 90%; background: #f0f2f7; border-radius: 4px 18px 18px 18px; padding: 16px 20px; margin-top: 16px; font-size: 14.5px; line-height: 1.85; color: #1f2530; }
+  .bubble-a-msg .lead { font-weight: 700; color: var(--ink); display: block; margin-bottom: 6px; }
+  .bubble-a-msg .lawtag { display: inline-block; background: var(--brand-soft); color: var(--brand); font-size: 13px; padding: 1px 8px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+  .bubble-a-msg .lawtag:hover { background: var(--brand); color: #fff; }
+  .fn { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .fn .fh { font-size: 10.5px; color: var(--gray-2); letter-spacing: 2px; margin-bottom: 6px; font-weight: 600; }
+  .fn span { display: block; font-size: 12px; color: var(--gray); line-height: 1.8; }
+  .fn span:hover { color: var(--ink); }
+  .fn i { font-style: normal; color: var(--brand); font-weight: 700; margin-right: 7px; }
+  .cursor { display: inline-block; width: 8px; height: 15px; background: var(--brand); border-radius: 2px; vertical-align: -2px; margin-left: 3px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .searching { display: inline-flex; align-items: center; gap: 10px; background: var(--brand-soft); color: var(--brand); font-size: 12.5px; font-weight: 600; padding: 7px 14px; border-radius: 999px; margin-bottom: 10px; }
+  .searching .spin { border-color: rgba(30,58,110,.3); border-top-color: var(--brand); }
+  .prog { height: 4px; background: #e2e7ef; border-radius: 999px; position: relative; overflow: hidden; margin: 10px 0 6px; max-width: 420px; }
+  .prog::after { content: ""; position: absolute; top: 0; bottom: 0; width: 34%; border-radius: 999px; background: var(--grad); animation: prog 1.5s ease-in-out infinite; }
+  @keyframes prog { 0% { left: -34%; } 100% { left: 100%; } }
+  .nextact { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .chatinput { display: flex; align-items: center; gap: 8px; margin: 12px 30px 20px; background: #e9edf3; border: 1.5px solid transparent; border-radius: 18px; padding: 6px 6px 6px 18px; transition: all .2s; }
+  .chatinput:focus-within { background: #fff; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(30,58,110,.1); }
+  .chatinput input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 14.5px; color: var(--ink); font-family: inherit; }
+  .chatinput button { border: none; cursor: pointer; padding: 11px 24px; border-radius: 14px; background: var(--grad); color: #fff; font-size: 13.5px; font-weight: 700; font-family: inherit; }
+  .chatinput button:hover { filter: brightness(1.08); }
+  .chatcite { width: 240px; border-left: 1px solid var(--line); background: #f2f4f8; padding: 16px 14px; display: none; }
+  .chatcite.show { display: block; animation: pg-in .25s ease; }
+  .chatcite .cap { font-size: 11px; color: var(--gray-2); letter-spacing: 2px; font-weight: 600; margin-bottom: 10px; }
+  .cite-i { background: var(--card); border-radius: 12px; padding: 11px 13px; font-size: 11.5px; color: var(--gray); line-height: 1.65; margin-bottom: 8px; box-shadow: var(--sh-1); cursor: pointer; transition: all .15s; }
+  .cite-i:hover { transform: translateX(3px); color: var(--ink); }
+  .cite-i b { display: block; color: var(--ink); font-weight: 600; font-size: 12px; }
+  .cite-i i { font-style: normal; color: var(--brand); font-weight: 700; margin-right: 6px; }
+
+  /* ============ 文书 ============ */
+  .docwrap { display: grid; grid-template-columns: 340px 1fr; gap: 24px; margin-top: 16px; align-items: start; }
+  .stepcard { background: var(--card); border-radius: var(--r-md); box-shadow: var(--sh-1); border: 1px solid var(--line); padding: 20px 22px; margin-bottom: 14px; }
+  .stepcard .sh { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 700; margin-bottom: 12px; }
+  .stepcard .sh .no { width: 22px; height: 22px; border-radius: 8px; background: var(--grad); color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .stepcard .sh .opt { margin-left: auto; font-size: 11px; color: var(--gray-2); font-weight: 400; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tab { cursor: pointer; padding: 8px 16px; font-size: 13px; color: var(--gray); background: #e9edf3; border: none; border-radius: 10px; transition: all .15s; user-select: none; font-weight: 500; }
+  .tab:hover { color: var(--brand); background: var(--brand-soft); }
+  .tab.on { background: var(--grad); color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(30,58,110,.3); }
+  .docform textarea { width: 100%; background: #e9edf3; border: 1.5px solid transparent; border-radius: 12px; color: var(--ink); font-size: 13.5px; padding: 14px; resize: none; height: 130px; outline: none; font-family: inherit; line-height: 1.8; transition: all .2s; }
+  .docform textarea:focus { background: #fff; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(30,58,110,.1); }
+  .docform textarea.err { border-color: var(--err); background: #fef2f2; }
+  .err-msg2 { font-size: 12.5px; color: var(--err); margin-top: 8px; min-height: 18px; }
+  .kvrow { display: grid; grid-template-columns: 100px 1fr 30px; gap: 8px; margin-bottom: 8px; }
+  .kvrow input { background: #e9edf3; border: 1.5px solid transparent; border-radius: 10px; padding: 9px 12px; font-size: 13px; outline: none; color: var(--ink); font-family: inherit; transition: all .2s; }
+  .kvrow input:focus { background: #fff; border-color: var(--brand); }
+  .kvrow .del { background: #e9edf3; border: none; color: var(--gray-2); cursor: pointer; border-radius: 10px; font-size: 12px; transition: all .15s; }
+  .kvrow .del:hover { background: #fee2e2; color: var(--err); }
+  .addkv { width: 100%; border: 1.5px dashed var(--line); background: transparent; color: var(--gray-2); padding: 10px; font-size: 12.5px; cursor: pointer; border-radius: 10px; transition: all .15s; font-family: inherit; }
+  .addkv:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+  .docstage { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); border: 1px solid var(--line); padding: 20px; min-height: 640px; }
+  .doctool { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding: 0 4px; }
+  .doctool .t { font-size: 13.5px; font-weight: 700; }
+  .doctool .t i { font-style: normal; color: var(--gray-2); font-size: 12px; font-weight: 400; margin-left: 8px; }
+  .doctool .btns { display: flex; gap: 8px; }
+  .btn-chip { background: var(--brand-soft); color: var(--brand); border: none; cursor: pointer; font-weight: 600; font-size: 12.5px; padding: 8px 16px; border-radius: 999px; font-family: inherit; transition: all .15s; }
+  .btn-chip:hover { background: var(--brand); color: #fff; }
+  .btn-chip[disabled] { background: #e8ecf2; color: var(--gray-2); cursor: not-allowed; }
+  .a4holder { background: #e3e8f0; border-radius: 16px; padding: 28px; }
+  .a4 { background: #fff; border-radius: 10px; box-shadow: 0 8px 30px rgba(16,20,27,.12); max-width: 560px; margin: 0 auto; padding: 48px 52px 42px; font-size: 13.5px; line-height: 2.1; color: #1e222a; min-height: 480px; }
+  .a4 .title { text-align: center; font-size: 21px; font-weight: 800; letter-spacing: 8px; padding-bottom: 14px; }
+  .a4 .meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--gray-2); background: #e9edf3; border-radius: 8px; padding: 6px 12px; margin-bottom: 20px; font-family: "SF Mono", Consolas, monospace; }
+  .a4 p { text-indent: 2em; margin: 0 0 8px; }
+  .a4 .emptyd { text-align: center; color: var(--gray-2); padding-top: 130px; font-size: 13px; }
+  .a4 .sig { margin-top: 24px; display: flex; justify-content: space-between; align-items: flex-start; color: var(--gray); font-size: 12.5px; }
+  .a4 .sig .seal { width: 44px; height: 44px; border: 2px solid var(--brand-soft); background: var(--brand-soft); border-radius: 50%; color: var(--brand); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; margin-top: 4px; }
+
+  /* ============ 检索 ============ */
+  .searchband { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); border: 1px solid var(--line); padding: 26px 30px 22px; margin-top: 16px; }
+  .caseband { display: grid; grid-template-columns: 230px 1fr; gap: 22px; margin: 22px 0 50px; align-items: start; }
+  .filterpanel { background: var(--card); border-radius: var(--r-md); box-shadow: var(--sh-1); border: 1px solid var(--line); padding: 18px 20px; position: sticky; top: 90px; }
+  .filterpanel .fh { display: flex; justify-content: space-between; align-items: baseline; font-size: 13.5px; font-weight: 700; margin-bottom: 6px; }
+  .filterpanel .reset { color: var(--brand); cursor: pointer; font-size: 12px; background: none; border: none; font-weight: 600; }
+  .fgroup { padding: 12px 0 4px; }
+  .fgroup + .fgroup { border-top: 1px solid var(--line); margin-top: 8px; }
+  .fgroup .gt { font-size: 11px; color: var(--gray-2); letter-spacing: 1px; margin-bottom: 6px; font-weight: 600; }
+  .radio { display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 13px; color: var(--gray); padding: 4.5px 0; transition: color .15s; }
+  .radio:hover { color: var(--ink); }
+  .radio input { display: none; }
+  .radio .mark { width: 15px; height: 15px; border: 1.5px solid #b6c0d1; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all .18s; flex-shrink: 0; }
+  .radio .mark::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: transparent; transition: background .18s; }
+  .radio input:checked + .mark { border-color: var(--brand); }
+  .radio input:checked + .mark::after { background: var(--brand); }
+  .radio:has(input:checked) { color: var(--ink); font-weight: 600; }
+  .rcount { font-size: 12px; color: var(--gray-2); margin-bottom: 12px; }
+  .rcount b { color: var(--brand); font-size: 14px; }
+  .case { background: var(--card); border-radius: 16px; padding: 18px 22px 15px; cursor: pointer; transition: all .2s; margin-bottom: 12px; box-shadow: var(--sh-1); border: 1px solid var(--line); }
+  .case:hover { transform: translateY(-3px); box-shadow: var(--sh-2); border-color: transparent; }
+  .case .meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--gray-2); font-family: "SF Mono", Consolas, monospace; }
+  .tp { font-size: 12px; padding: 3px 12px; border-radius: 999px; font-weight: 600; font-family: inherit; }
+  .tp.民事 { background: var(--brand-soft); color: var(--brand); }
+  .tp.劳动争议 { background: var(--mint-soft); color: var(--mint); }
+  .tp.知识产权 { background: var(--amber-soft); color: var(--amber); }
+  .tp.行政 { background: var(--rose-soft); color: var(--rose); }
+  .tp.其他 { background: #e8ecf2; color: var(--gray); }
+  .case h4 { margin-top: 10px; font-size: 15.5px; font-weight: 700; line-height: 1.6; }
+  .case h4 .hl { font-style: normal; background: var(--brand-soft); color: var(--brand); border-radius: 4px; padding: 0 3px; }
+  .case .sum { margin-top: 6px; font-size: 13px; color: var(--gray); line-height: 1.8; }
+  .case .foot { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .case .foot span { font-size: 11.5px; color: var(--gray); background: #e9edf3; border-radius: 999px; padding: 3px 11px; }
+  .case .foot span i { font-style: normal; color: var(--brand); margin-right: 4px; }
+  .pager { display: flex; align-items: center; gap: 8px; margin-top: 20px; justify-content: center; }
+  .pg { min-width: 36px; height: 36px; border: none; background: var(--card); cursor: pointer; font-size: 13px; color: var(--gray); display: flex; align-items: center; justify-content: center; border-radius: 11px; transition: all .15s; padding: 0 10px; font-family: inherit; box-shadow: var(--sh-1); border: 1px solid var(--line); }
+  .pg:hover { color: var(--brand); border-color: var(--brand); }
+  .pg.on { background: var(--grad); color: #fff; font-weight: 700; border-color: transparent; box-shadow: 0 4px 12px rgba(30,58,110,.3); }
+  .pg[disabled] { opacity: .4; cursor: not-allowed; }
+  .emptyres { text-align: center; padding: 70px 20px; background: var(--card); border-radius: var(--r-md); border: 1px solid var(--line); }
+  .emptyres .seal { width: 60px; height: 60px; margin: 0 auto 14px; background: #e9edf3; border-radius: 50%; color: var(--gray-2); display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; transition: transform .3s; }
+  .emptyres:hover .seal { transform: rotate(-8deg) scale(1.05); }
+  .emptyres p { font-size: 13.5px; color: var(--gray); }
+  .initialres { text-align: center; padding: 90px 20px; color: var(--gray-2); font-size: 13.5px; background: var(--card); border-radius: var(--r-md); border: 1px dashed var(--line); }
+  .sklarea { padding: 2px 0; }
+  .sklcase { background: var(--card); border-radius: 16px; padding: 18px 22px; margin-bottom: 12px; border: 1px solid var(--line); }
+  .skl { height: 12px; border-radius: 999px; background: linear-gradient(90deg, #e5e9f0 25%, #d8dee9 50%, #e5e9f0 75%); background-size: 200% 100%; animation: shine 1.4s infinite; margin-bottom: 10px; }
+  @keyframes shine { to { background-position: -200% 0; } }
+
+  /* ===== 抽屉 ===== */
+  .mask { position: fixed; inset: 0; background: rgba(16,20,27,.4); backdrop-filter: blur(2px); z-index: 90; display: none; opacity: 0; transition: opacity .25s; }
+  .mask.show { display: block; opacity: 1; }
+  .drawer { position: fixed; top: 16px; right: -560px; bottom: 16px; width: 520px; max-width: 92vw; background: var(--card); border-radius: 24px 0 0 24px; z-index: 95; transition: right .3s ease-out; overflow-y: auto; padding: 30px 34px 40px; box-shadow: -20px 0 60px rgba(16,20,27,.2); }
+  .drawer.show { right: 0; }
+  .drawer .dh { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+  .drawer .dh h3 { font-size: 17px; line-height: 1.6; }
+  .drawer .dh .x { width: 32px; height: 32px; border: none; background: #e9edf3; cursor: pointer; color: var(--gray); font-size: 13px; border-radius: 10px; flex-shrink: 0; transition: all .15s; }
+  .drawer .dh .x:hover { background: var(--err); color: #fff; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
+  .kv > div { background: #e9edf3; border-radius: 12px; padding: 10px 14px; }
+  .kv .k { font-size: 10.5px; color: var(--gray-2); letter-spacing: 1px; font-weight: 600; }
+  .kv .v { font-size: 13px; margin-top: 2px; }
+  .drawer .sect { font-size: 11px; letter-spacing: 2px; color: var(--gray-2); font-weight: 700; margin: 20px 0 10px; }
+  .drawer .body { font-size: 13.5px; color: #2e3542; line-height: 1.9; }
+  .chips-law { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip-law { font-size: 12.5px; padding: 5px 14px; background: var(--brand-soft); color: var(--brand); font-family: "SF Mono", Consolas, monospace; border-radius: 999px; cursor: pointer; transition: all .15s; font-weight: 600; }
+  .chip-law:hover { background: var(--brand); color: #fff; }
+  .dskl { padding: 8px 0; }
+
+  /* toast */
+  #toasts { position: fixed; bottom: 28px; right: 28px; z-index: 120; display: flex; flex-direction: column; gap: 10px; }
+  .toast { display: flex; align-items: center; gap: 11px; background: var(--card); border-radius: 14px; padding: 13px 20px; font-size: 13.5px; font-weight: 500; box-shadow: var(--sh-2); animation: t-in .25s ease; border: 1px solid var(--line); }
+  @keyframes t-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+  .toast .ic { width: 22px; height: 22px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0; }
+  .toast.ok .ic { background: var(--mint-soft); color: var(--mint); }
+  .toast.err .ic { background: #fee2e2; color: var(--err); }
+  .toast.hide { opacity: 0; transform: translateY(8px); transition: all .3s; }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="in">
+    <div class="logo" onclick="go('home')">
+      <span class="mark">法</span>
+      <span class="zh">法律咨询助手</span>
+    </div>
+    <nav>
+      <a data-nav="home" class="on" onclick="go('home')">首页</a>
+      <a data-nav="chat" onclick="go('chat')">法律咨询</a>
+      <a data-nav="doc" onclick="go('doc')">文书生成</a>
+      <a data-nav="cases" onclick="go('cases')">案例检索</a>
+    </nav>
+    <div class="auth" id="authBox"></div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= 首页 ================= -->
+  <section class="page on" id="page-home">
+    <div class="hero">
+      <div class="pill"><i></i>AI LEGAL COUNSEL · 检索引擎运行中</div>
+      <h1>说出你的法律问题<br><em>每个结论都有出处</em></h1>
+      <p class="sub">法律咨询 · 类案检索 · 文书生成 —— AI 逐条标注《民法典》条文与真实判例</p>
+      <div class="askbar" id="homeAsk">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input id="homeQ" placeholder="描述你的法律问题，如：租房漏水房东不维修，能退租吗？">
+        <button onclick="homeSubmit()">提 问</button>
+      </div>
+      <div class="try">
+        <a onclick="fillAsk('租房漏水，房东不维修怎么办')">🏠 租房漏水退租</a>
+        <a onclick="fillAsk('离职时公司拖欠工资如何维权')">💼 拖欠工资维权</a>
+        <a onclick="fillAsk('借款没写借条只有转账记录能要回来吗')">💰 借款无借条</a>
+        <a onclick="fillAsk('买卖合同对方拖欠货款怎么起诉')">📄 货款追讨</a>
+      </div>
+      <div class="statcard">
+        <div class="st"><span class="n">10,000<i>+</i></span><span class="t">累计咨询</span></div>
+        <div class="st"><span class="n">500<i>+</i></span><span class="t">文书模板</span></div>
+        <div class="st"><span class="n">50,000<i>+</i></span><span class="t">案例收录</span></div>
+      </div>
+    </div>
+
+    <div class="features">
+      <div class="feature c1" onclick="go('chat')">
+        <div class="ic"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg></div>
+        <h3>法律咨询</h3>
+        <p class="d">与 AI 对话分析案情，回答逐条标注法条与类案来源，可随时追问。</p>
+        <div class="go">开始咨询 →</div>
+      </div>
+      <div class="feature c2" onclick="go('doc')">
+        <div class="ic"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg></div>
+        <h3>文书生成</h3>
+        <p class="d">起诉状、答辩状、仲裁申请书一键成稿，纸面实时预览，支持导出。</p>
+        <div class="go">开始生成 →</div>
+      </div>
+      <div class="feature c3" onclick="go('cases')">
+        <div class="ic"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg></div>
+        <h3>案例检索</h3>
+        <p class="d">按案由、法院层级组合筛选裁判案例，附裁判要旨与引用法条。</p>
+        <div class="go">开始检索 →</div>
+      </div>
+    </div>
+
+    <div class="demoQA">
+      <div class="cap">看看 AI 怎么回答</div>
+      <div class="bubble-u">我和房东签了一年合同，住了三个月漏水严重，房东不维修，我想退租拿回押金，怎么办？</div>
+      <div class="bubble-a">
+        <b>你有权要求维修；经催告仍不维修的，可以解除合同并要求退还押金。</b><br>
+        依据<span class="lawtag">《民法典》第七百一十二条</span>，出租人应当履行维修义务；漏水严重影响居住的，还可以依据<span class="lawtag">第七百三十一条</span>随时解除合同。建议先书面催告并保留证据。
+        <div class="srcline">
+          <span>§ 民法典 712</span><span>§ 民法典 731</span><span>◈ 类案 (2021)京01民终1234号</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cta-band">
+      <h2>开始你的智能法律咨询</h2>
+      <p>注册即可免费体验，让专业法律帮助触手可及</p>
+      <button onclick="go('chat')">免费开始 →</button>
+    </div>
+  </section>
+
+  <!-- ================= 登录 ================= -->
+  <section class="page" id="page-login">
+    <div class="login-wrap">
+      <div class="mark">法</div>
+      <h2>欢迎回来</h2>
+      <p class="hint" id="loginHint">原型环境：任意用户名密码均可登录。</p>
+      <div class="fld" id="fUser">
+        <span class="lb">用户名</span>
+        <input id="loginUser" placeholder="demo">
+      </div>
+      <div class="fld" id="fPass">
+        <span class="lb">密 码</span>
+        <input id="loginPass" type="password" placeholder="····">
+      </div>
+      <div class="err-msg" id="loginErr"></div>
+      <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">登 录</button>
+      <p style="margin-top:14px;font-size:12.5px;color:var(--gray);text-align:center">没有账号？<span class="btn-text" onclick="toast('原型环境：注册与登录等价，直接登录即可')">先去注册 →</span></p>
+    </div>
+  </section>
+
+  <!-- ================= 咨询 ================= -->
+  <section class="page" id="page-chat">
+    <div class="chatwrap">
+      <div class="side">
+        <button class="btn btn-primary newq" style="padding:10px; font-size:13px" onclick="newChat()">＋ 新建咨询</button>
+        <div class="sesslist" id="sessList"></div>
+      </div>
+      <div class="chatmain">
+        <div class="chatcol">
+          <div class="msgs" id="msgs">
+            <div class="empty-chat" id="chatEmpty">
+              <div class="mark">法</div>
+              <h3>您好，我是您的 AI 法律顾问</h3>
+              <p>描述你遇到的问题，我会给出带法律依据的分析</p>
+              <div class="echips">
+                <span class="chip" onclick="askFrom(this)">🏠 租房漏水，房东不维修怎么办</span>
+                <span class="chip" onclick="askFrom(this)">💼 离职时公司拖欠工资如何维权</span>
+                <span class="chip" onclick="askFrom(this)">💰 借款没写借条，只有转账记录能要回来吗</span>
+                <span class="chip" onclick="askFrom(this)">🚗 交通事故对方全责，赔偿标准是什么</span>
+              </div>
+            </div>
+            <div id="msgList"></div>
+          </div>
+          <div class="chatinput">
+            <input id="chatQ2" placeholder="继续追问，例如：书面催告该怎么写？" onkeydown="if(event.key==='Enter')chatSubmit()">
+            <button onclick="chatSubmit()">发送</button>
+          </div>
+        </div>
+        <div class="chatcite" id="citePanel">
+          <div class="cap">本页引用</div>
+          <div id="citeList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 文书 ================= -->
+  <section class="page" id="page-doc">
+    <div class="docwrap">
+      <div class="docform">
+        <div class="stepcard">
+          <div class="sh"><span class="no">1</span>选择文书类型</div>
+          <div class="tabs" id="docTabs">
+            <div class="tab on" data-t="民事起诉状">民事起诉状</div>
+            <div class="tab" data-t="民事答辩状">答辩状</div>
+            <div class="tab" data-t="劳动仲裁申请书">仲裁申请</div>
+            <div class="tab" data-t="律师函">律师函</div>
+          </div>
+        </div>
+        <div class="stepcard">
+          <div class="sh"><span class="no">2</span>描述你的案情</div>
+          <textarea id="docQuery" placeholder="请描述你的案情，例如：我与房东签订一年期租赁合同，入住三个月后房屋漏水严重，房东拒不维修……"></textarea>
+          <div class="err-msg2" id="docErr"></div>
+        </div>
+        <div class="stepcard">
+          <div class="sh"><span class="no">3</span>补充关键信息<span class="opt">选填</span></div>
+          <div id="kvRows"></div>
+          <button class="addkv" onclick="addKv()">＋ 添加一项信息</button>
+          <div style="height:14px"></div>
+          <button class="btn btn-primary" style="width:100%" id="genBtn" onclick="genDoc()">生成文书</button>
+        </div>
+      </div>
+      <div class="docstage">
+        <div class="doctool">
+          <span class="t" id="docTitle">民事起诉状<i>实时预览</i></span>
+          <div class="btns">
+            <button class="btn-chip" id="copyBtn" disabled onclick="toast('已复制到剪贴板','ok')">⧉ 复制</button>
+            <button class="btn-chip" id="wordBtn" disabled onclick="toast('文书已导出为 Word（原型模拟）','ok')">⭳ 导出 Word</button>
+          </div>
+        </div>
+        <div class="a4holder">
+          <div class="a4" id="a4">
+            <div class="emptyd">在左侧选择类型、描述案情后<br>点击「生成文书」查看实时预览</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 检索 ================= -->
+  <section class="page" id="page-cases">
+    <div class="searchband">
+      <div class="askbar" id="caseAsk" style="margin:0; max-width:none; box-shadow:var(--sh-1)">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input id="caseQ" placeholder="输入案由、关键词或完整案情描述…" onkeydown="if(event.key==='Enter')doSearch(1)">
+        <button onclick="doSearch(1)">检 索</button>
+      </div>
+      <div class="try" style="justify-content:flex-start; margin-top:14px">
+        <a onclick="hotSearch('租房押金')">租房押金</a>
+        <a onclick="hotSearch('拖欠工资')">拖欠工资</a>
+        <a onclick="hotSearch('民间借贷')">民间借贷</a>
+        <a onclick="hotSearch('买卖合同')">买卖合同</a>
+        <a onclick="hotSearch('知识产权')">知识产权</a>
+      </div>
+    </div>
+    <div class="caseband">
+      <div class="filterpanel">
+        <div class="fh"><span>筛选条件</span><button class="reset" onclick="resetFilter()">重置</button></div>
+        <div class="fgroup">
+          <div class="gt">案件类型</div>
+          <label class="radio"><input type="radio" name="ft" value="" checked onchange="doSearch(1)"><span class="mark"></span>全部</label>
+          <label class="radio"><input type="radio" name="ft" value="民事" onchange="doSearch(1)"><span class="mark"></span>民事</label>
+          <label class="radio"><input type="radio" name="ft" value="劳动争议" onchange="doSearch(1)"><span class="mark"></span>劳动争议</label>
+          <label class="radio"><input type="radio" name="ft" value="知识产权" onchange="doSearch(1)"><span class="mark"></span>知识产权</label>
+          <label class="radio"><input type="radio" name="ft" value="行政" onchange="doSearch(1)"><span class="mark"></span>行政</label>
+        </div>
+        <div class="fgroup">
+          <div class="gt">法院层级</div>
+          <label class="radio"><input type="radio" name="fc" value="" checked onchange="doSearch(1)"><span class="mark"></span>全部</label>
+          <label class="radio"><input type="radio" name="fc" value="最高人民法院" onchange="doSearch(1)"><span class="mark"></span>最高人民法院</label>
+          <label class="radio"><input type="radio" name="fc" value="高级人民法院" onchange="doSearch(1)"><span class="mark"></span>高级人民法院</label>
+          <label class="radio"><input type="radio" name="fc" value="中级人民法院" onchange="doSearch(1)"><span class="mark"></span>中级人民法院</label>
+          <label class="radio"><input type="radio" name="fc" value="基层人民法院" onchange="doSearch(1)"><span class="mark"></span>基层人民法院</label>
+        </div>
+      </div>
+      <div class="results">
+        <div id="caseArea"><div class="initialres">输入关键词开始检索，例如「租房押金」「拖欠工资」</div></div>
+        <div class="pager" id="pager" style="display:none"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 抽屉 -->
+<div class="mask" id="mask" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer"></div>
+
+<div id="toasts"></div>
+
+<script>
+/* ================= 状态与路由 ================= */
+const state = { loggedIn: false, pendingAsk: '', pendingNav: '', chatTitle: '新咨询', cited: [], chatLog: [] };
+
+function go(page) {
+  if ((page === 'chat' || page === 'doc') && !state.loggedIn) {
+    state.pendingNav = page;
+    document.getElementById('loginHint').innerHTML =
+      (page === 'chat' ? '咨询与文书功能需要登录。<b>登录后将自动继续你的操作。</b>' : '文书生成需要登录。<b>登录后自动进入文书页。</b>');
+    showPage('login');
+    return;
+  }
+  showPage(page);
+}
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
+  document.getElementById('page-' + page).classList.add('on');
+  document.querySelectorAll('[data-nav]').forEach(a => {
+    a.classList.toggle('on', a.dataset.nav === page || (a.dataset.nav === 'home' && page === 'login'));
+  });
+  window.scrollTo(0, 0);
+}
+
+function renderAuth() {
+  const box = document.getElementById('authBox');
+  if (state.loggedIn) {
+    box.innerHTML = '<span class="hi">你好，<b>演示用户</b></span><button class="btn btn-ghost" style="padding:7px 16px; font-size:12.5px" onclick="logout()">退出</button>';
+  } else {
+    box.innerHTML = '<button class="btn btn-text" onclick="go(\'login\')">登录</button><button class="btn btn-primary" style="padding:8px 20px; font-size:13px" onclick="go(\'login\')">免费注册</button>';
+  }
+}
+function logout() {
+  state.loggedIn = false; state.chatLog = []; state.cited = [];
+  document.getElementById('msgList').innerHTML = '';
+  document.getElementById('citeList').innerHTML = '';
+  document.getElementById('citePanel').classList.remove('show');
+  document.getElementById('chatEmpty').style.display = '';
+  state.chatTitle = '新咨询';
+  renderSess(); renderAuth();
+  toast('已退出登录');
+  go('home');
+}
+renderAuth();
+
+/* ================= toast ================= */
+function toast(msg, type) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (type ? ' ' + type : '');
+  t.innerHTML = '<span class="ic">' + (type === 'ok' ? '✓' : type === 'err' ? '✕' : 'i') + '</span>' + msg;
+  document.getElementById('toasts').appendChild(t);
+  setTimeout(() => { t.classList.add('hide'); setTimeout(() => t.remove(), 350); }, 2600);
+}
+
+/* ================= 首页 ================= */
+function fillAsk(q) { document.getElementById('homeQ').value = q; document.getElementById('homeQ').focus(); }
+function homeSubmit() {
+  const inp = document.getElementById('homeQ');
+  const q = inp.value.trim();
+  if (!q) {
+    const bar = document.getElementById('homeAsk');
+    bar.classList.add('shake');
+    setTimeout(() => bar.classList.remove('shake'), 450);
+    return;
+  }
+  state.pendingAsk = q;
+  go('chat');
+  if (state.loggedIn) startNewChatWith(q);
+}
+
+/* ================= 登录 ================= */
+function doLogin() {
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value.trim();
+  const err = document.getElementById('loginErr');
+  document.getElementById('fUser').classList.remove('err');
+  document.getElementById('fPass').classList.remove('err');
+  if (!u) { document.getElementById('fUser').classList.add('err'); err.textContent = '请输入用户名（随便输入一个即可）'; return; }
+  if (!p) { document.getElementById('fPass').classList.add('err'); err.textContent = '请输入密码'; return; }
+  err.textContent = '';
+  const btn = document.getElementById('loginBtn');
+  btn.innerHTML = '<span class="spin"></span>登录中';
+  btn.disabled = true;
+  setTimeout(() => {
+    state.loggedIn = true;
+    renderAuth();
+    btn.innerHTML = '登 录'; btn.disabled = false;
+    toast('登录成功，欢迎回来', 'ok');
+    const target = state.pendingNav || 'home';
+    state.pendingNav = '';
+    showPage(target);
+    if (target === 'chat' && state.pendingAsk) { startNewChatWith(state.pendingAsk); state.pendingAsk = ''; }
+  }, 900);
+}
+
+/* ================= 会话列表 ================= */
+const MOCK_SESSIONS = [
+  { title: '租房漏水，房东不维修怎么办', meta: '昨天 · 引用 3 条', u: '租房漏水房东不修想退租，怎么办？', a: '可先书面催告房东维修；拒不维修且漏水严重影响居住的，可依据《民法典》第七百一十二条、第七百三十一条解除合同并要求退还押金。' },
+  { title: '买卖合同货款追讨起诉流程', meta: '12-22 · 引用 2 条', u: '对方拖欠货款 8 万元，起诉流程是什么？', a: '准备好买卖合同、送货单、对账单等证据，向被告住所地或合同履行地法院起诉，诉讼标的 8 万元适用小额或简易程序，一般 3 个月内审结。' },
+];
+function renderSess() {
+  const list = document.getElementById('sessList');
+  let html = '';
+  if (state.chatLog.length) {
+    html += '<div class="sess on"><div class="t">' + esc(state.chatTitle) + '</div><div class="m">当前 · 引用 ' + state.cited.length + ' 条</div></div>';
+  }
+  html += MOCK_SESSIONS.map((s, i) =>
+    '<div class="sess" data-i="' + i + '"><div class="t">' + s.title + '</div><div class="m">' + s.meta + '</div></div>'
+  ).join('');
+  list.innerHTML = html;
+  list.querySelectorAll('.sess[data-i]').forEach(el => {
+    el.onclick = () => {
+      const s = MOCK_SESSIONS[+el.dataset.i];
+      list.querySelectorAll('.sess').forEach(x => x.classList.remove('on'));
+      el.classList.add('on');
+      state.chatTitle = s.title;
+      document.getElementById('chatEmpty').style.display = 'none';
+      const ml = document.getElementById('msgList');
+      ml.innerHTML = '';
+      pushUserDom(s.u); pushAiDom(s.a, [
+        { n: '1', t: '《民法典》相关条文 · 检索命中' },
+        { n: '2', t: '类案 · 裁判观点摘录' },
+      ], true);
+      toast('已载入历史会话（原型演示数据）');
+    };
+  });
+}
+renderSess();
+function newChat() {
+  state.chatLog = []; state.cited = []; state.chatTitle = '新咨询';
+  document.getElementById('msgList').innerHTML = '';
+  document.getElementById('citeList').innerHTML = '';
+  document.getElementById('citePanel').classList.remove('show');
+  document.getElementById('chatEmpty').style.display = '';
+  renderSess();
+  document.getElementById('chatQ2')?.focus();
+}
+
+/* ================= 咨询对话 ================= */
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+function askFrom(el) { const q = el.textContent.replace(/^[^\u4e00-\u9fa5A-Za-z]*/, ''); if (!state.loggedIn) { state.pendingAsk = q; go('chat'); if (state.loggedIn) startNewChatWith(q); return; } chatSend(q); }
+function chatSubmit() {
+  const inp = document.getElementById('chatQ2') || document.getElementById('chatQ');
+  const q = inp.value.trim();
+  if (!q || streaming) return;
+  inp.value = '';
+  chatSend(q);
+}
+function startNewChatWith(q) {
+  newChat();
+  document.getElementById('chatEmpty').style.display = 'none';
+  chatSend(q);
+}
+
+let streaming = false;
+function chatSend(q) {
+  if (streaming) return;
+  streaming = true;
+  if (state.chatLog.length === 0) { state.chatTitle = q.length > 16 ? q.slice(0, 16) + '…' : q; renderSess(); }
+  state.chatLog.push({ role: 'user', text: q });
+  pushUserDom(q);
+
+  const ml = document.getElementById('msgList');
+  const holder = document.createElement('div');
+  holder.innerHTML = '<div class="bubble-a-msg">' +
+    '<div class="searching"><span class="spin" style="display:inline-block;width:12px;height:12px;border:2px solid rgba(30,58,110,.3);border-top-color:#1e3a6e;border-radius:50%;animation:spin .7s linear infinite"></span>依据检索中 · 法条库与类案库…</div>' +
+    '<div class="prog"></div><div id="streamDoc"></div></div>';
+  ml.appendChild(holder);
+  scrollBottom();
+
+  setTimeout(() => {
+    const ans = matchAnswer(q);
+    streamAnswer(holder.querySelector('#streamDoc'), ans, () => {
+      state.chatLog.push({ role: 'ai', text: ans.lead });
+      ans.refs.forEach(r => addCite(r));
+      holder.querySelector('.searching')?.remove();
+      holder.querySelector('.prog')?.remove();
+      const act = document.createElement('div');
+      act.className = 'nextact';
+      act.innerHTML = '<button class="btn btn-soft" style="padding:8px 18px; font-size:12.5px" onclick="goDocFromChat()">带着本案生成起诉状 →</button>' +
+        '<button class="btn-text" onclick="go(\'cases\')">检索类似判例 →</button>';
+      holder.querySelector('#streamDoc').appendChild(act);
+      streaming = false;
+      scrollBottom();
+    });
+  }, 1400);
+}
+function pushUserDom(q) {
+  const ml = document.getElementById('msgList');
+  const d = document.createElement('div');
+  d.className = 'bubble-u-msg';
+  d.textContent = q;
+  ml.appendChild(d);
+  scrollBottom();
+}
+function pushAiDom(text, refs, nofn) {
+  const ml = document.getElementById('msgList');
+  const d = document.createElement('div');
+  d.className = 'bubble-a-msg';
+  let fn = '';
+  if (!nofn) fn = '<div class="fn"><div class="fh">依据 · REFERENCES</div>' +
+    refs.map(r => '<span><i>' + r.n + '</i>' + r.t + '</span>').join('') + '</div>';
+  d.innerHTML = text + fn;
+  ml.appendChild(d);
+  scrollBottom();
+}
+function addCite(r) {
+  if (state.cited.some(c => c.t === r.t)) return;
+  state.cited.push(r);
+  document.getElementById('citePanel').classList.add('show');
+  document.getElementById('citeList').insertAdjacentHTML('beforeend',
+    '<div class="cite-i"><i>' + r.n + '</i><b>' + r.b + '</b>' + r.t + '</div>');
+  renderSess();
+}
+function scrollBottom() {
+  const m = document.getElementById('msgs');
+  m.scrollTop = m.scrollHeight;
+}
+
+function matchAnswer(q) {
+  if (/租|房|漏水|押金|退租/.test(q)) return {
+    lead: '你有权要求维修；经催告仍不维修的，可以解除合同并要求退还押金。',
+    segs: [
+      ['lead', '你有权要求维修；经催告仍不维修的，可以解除合同并要求退还押金。'],
+      ['t', '依据'],
+      ['law', '《民法典》第七百一十二条'],
+      ['t', '，出租人应当履行租赁物的维修义务。你的房屋漏水已严重影响正常居住，还可以依据'],
+      ['law', '第七百三十一条'],
+      ['t', '随时解除合同。建议先向房东发出书面催告并保留照片、聊天记录；拒不配合的，可向房屋所在地法院起诉，同时主张退还押金。'],
+    ],
+    refs: [
+      { n: '1', b: '民法典 · 第七百一十二条', t: '出租人应当履行租赁物的维修义务……' },
+      { n: '2', b: '民法典 · 第七百三十一条', t: '租赁物危及承租人安全健康的，可随时解除。' },
+      { n: '3', b: '(2021)京01民终1234号', t: '催告后解除合同获支持 · 押金全额返还' },
+    ]
+  };
+  if (/工资|离职|劳动|仲裁|加班/.test(q)) return {
+    lead: '公司拖欠工资的，你可以先向劳动监察部门投诉，或直接申请劳动仲裁。',
+    segs: [
+      ['lead', '公司拖欠工资的，你可以先向劳动监察部门投诉，或直接申请劳动仲裁。'],
+      ['t', '依据'],
+      ['law', '《劳动合同法》第八十五条'],
+      ['t', '，未按时足额支付劳动报酬的，由劳动行政部门责令限期支付；逾期不支付的，按应付金额 50% 以上 100% 以下加付赔偿金。仲裁应在劳动关系终止后一年内提出，注意保留劳动合同、考勤记录、工资流水等证据。'],
+    ],
+    refs: [
+      { n: '1', b: '劳动合同法 · 第八十五条', t: '拖欠工资的加付赔偿金规则……' },
+      { n: '2', b: '劳动争议调解仲裁法 · 第二十七条', t: '仲裁时效一年，自劳动关系终止起算。' },
+    ]
+  };
+  if (/借|欠钱|还钱|转账/.test(q)) return {
+    lead: '可以起诉。转账凭证配合聊天记录，可以形成完整的证据链。',
+    segs: [
+      ['lead', '可以起诉。转账凭证配合聊天记录，可以形成完整的证据链。'],
+      ['t', '依据'],
+      ['law', '《民法典》第六百六十七条'],
+      ['t', '，借款合同成立不以书面为要件。建议先整理银行转账流水与催款的聊天记录，先发函催告；对方仍不归还的，向被告住所地法院起诉。注意'],
+      ['law', '第一百八十八条'],
+      ['t', '规定的三年诉讼时效，从约定还款日起算。'],
+    ],
+    refs: [
+      { n: '1', b: '(2020)沪01民终5678号', t: '微信转账记录被认定为借贷合意，支持全额返还。' },
+      { n: '2', b: '民法典 · 第六百六十七条', t: '借款合同定义……' },
+      { n: '3', b: '民法典 · 第一百八十八条', t: '向人民法院请求保护民事权利的诉讼时效为三年。' },
+    ]
+  };
+  return {
+    lead: '根据你的描述，初步判断可以通过协商或诉讼途径解决。',
+    segs: [
+      ['lead', '根据你的描述，初步判断可以通过协商或诉讼途径解决。'],
+      ['t', '为了给出更准确的意见，建议补充：双方是否签订书面协议、争议金额、发生时间，以及你手头保留的证据。一般而言，主张权利前应先固定证据（合同、凭证、聊天记录），再发函催告，最后考虑向有管辖权的法院起诉。'],
+    ],
+    refs: [
+      { n: '1', b: '民法典 · 合同编', t: '与合同履行、违约责任相关的一般规定。' },
+      { n: '2', b: '类案检索', t: '可在「案例检索」页按案由进一步查找相似判例。' },
+    ]
+  };
+}
+function streamAnswer(docEl, ans, done) {
+  let i = 0;
+  let leadOpen = false, pOpen = false;
+  let html = '';
+  const timer = setInterval(() => {
+    if (i >= ans.segs.length) {
+      clearInterval(timer);
+      const c = docEl.querySelector('.cursor'); if (c) c.remove();
+      docEl.insertAdjacentHTML('beforeend',
+        '<div class="fn"><div class="fh">依据 · REFERENCES</div>' +
+        ans.refs.map(r => '<span><i>' + r.n + '</i>' + r.t + '</span>').join('') + '</div>');
+      done();
+      return;
+    }
+    const type = ans.segs[i][0], text = ans.segs[i][1];
+    if (type === 'lead') {
+      if (!leadOpen) { html += '<span class="lead">'; leadOpen = true; }
+      html += text;
+      const next = ans.segs[i + 1];
+      if (!next || next[0] !== 'lead') { html += '</span>'; leadOpen = false; }
+      i++;
+    } else if (type === 'law') {
+      html += '<span class="lawtag">' + text + '</span>';
+      i++;
+    } else {
+      if (!pOpen && !leadOpen) { html += '<p>'; pOpen = true; }
+      html += text;
+      const next = ans.segs[i + 1];
+      if (!next || next[0] !== 't') { html += '</p>'; pOpen = false; }
+      i++;
+    }
+    docEl.innerHTML = html + '<span class="cursor"></span>';
+    scrollBottom();
+  }, 30);
+}
+function goDocFromChat() {
+  const firstQ = state.chatLog.find(m => m.role === 'user');
+  go('doc');
+  if (firstQ) document.getElementById('docQuery').value = firstQ.text;
+  document.querySelector('#docTabs .tab').click();
+}
+
+/* ================= 文书 ================= */
+document.querySelectorAll('#docTabs .tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('#docTabs .tab').forEach(x => x.classList.remove('on'));
+  t.classList.add('on');
+  document.getElementById('docTitle').innerHTML = t.dataset.t + '<i>实时预览</i>';
+}));
+function addKv() {
+  const row = document.createElement('div');
+  row.className = 'kvrow';
+  row.innerHTML = '<input placeholder="名称，如：原告"><input placeholder="内容"><button class="del" title="删除" onclick="this.parentNode.remove()">✕</button>';
+  document.getElementById('kvRows').appendChild(row);
+}
+addKv();
+const DOC_TEMPLATES = {
+  '民事起诉状': (q, kv) => '<p>原告：' + (kv['原告'] || '张某，女，1995年3月生，汉族，住北京市海淀区。') + '</p>' +
+    '<p>被告：' + (kv['被告'] || '李某，男，1988年7月生，汉族，住北京市海淀区。') + '</p>' +
+    '<p>诉讼请求：一、判令被告履行相应义务（退还押金 5,200 元）；二、本案诉讼费用由被告承担。</p>' +
+    '<p>事实与理由：' + esc(q || '2026年3月，原、被告签订相关合同……') + '原告多次催告，被告均未履行相应义务，致使合同目的无法实现。依据《民法典》第五百六十三条、第五百六十六条，原告有权解除合同并要求返还相关款项。</p>' +
+    '<p>综上，为维护原告合法权益，特诉至贵院，望判如所请。</p>' +
+    '<div class="sig"><span>具状人：' + (kv['原告'] || '张某') + '<br>2026 年 12 月 25 日</span><div class="seal">印</div></div>',
+  '民事答辩状': (q, kv) => '<p>答辩人：' + (kv['答辩人'] || '李某，男，1988年7月生，汉族，住北京市海淀区。') + '</p>' +
+    '<p>因原告提起的民事诉讼，现提出答辩如下：一、答辩人不存在原告诉称的违约行为；二、原告主张的金额缺乏事实与法律依据……</p>' +
+    '<p>综上，请求法院依法驳回原告全部诉讼请求。</p>' +
+    '<div class="sig"><span>答辩人：' + (kv['答辩人'] || '李某') + '<br>2026 年 12 月 25 日</span><div class="seal">印</div></div>',
+  '劳动仲裁申请书': (q, kv) => '<p>申请人：' + (kv['申请人'] || '王某，男，1992年6月生，汉族。') + '</p>' +
+    '<p>被申请人：' + (kv['被申请人'] || '某某科技有限公司。') + '</p>' +
+    '<p>仲裁请求：一、裁决被申请人支付拖欠工资人民币 28,600 元；二、裁决被申请人支付解除劳动合同经济补偿金。</p>' +
+    '<p>事实与理由：' + esc(q || '申请人于被申请人处工作三年……') + '依据《劳动合同法》第八十五条，被申请人应足额支付劳动报酬。</p>' +
+    '<div class="sig"><span>申请人：' + (kv['申请人'] || '王某') + '<br>2026 年 12 月 25 日</span><div class="seal">印</div></div>',
+  '律师函': (q, kv) => '<p>致：' + (kv['致'] || '某某先生/女士') + '</p>' +
+    '<p>受当事人委托，本律师就你我方之间的纠纷事宜致函如下：经查，你方存在未按约定履行义务之情形，我方当事人已多次催告……现正式函告：请于收函之日起七日内履行完毕，否则我方将依法提起诉讼，届时你方将承担全部诉讼费用及违约损失。</p>' +
+    '<div class="sig"><span>××律师事务所 · 律师<br>2026 年 12 月 25 日</span><div class="seal">印</div></div>',
+};
+function genDoc() {
+  const type = document.querySelector('#docTabs .tab.on').dataset.t;
+  const q = document.getElementById('docQuery').value.trim();
+  const ta = document.getElementById('docQuery');
+  const err = document.getElementById('docErr');
+  ta.classList.remove('err'); err.textContent = '';
+  if (!q) { ta.classList.add('err'); err.textContent = '请输入您的需求描述'; ta.focus(); return; }
+  const kv = {};
+  document.querySelectorAll('#kvRows .kvrow').forEach(r => {
+    const k = r.children[0].value.trim(), v = r.children[1].value.trim();
+    if (k && v) kv[k] = v;
+  });
+  const btn = document.getElementById('genBtn');
+  btn.innerHTML = '<span class="spin"></span>生成中';
+  btn.disabled = true;
+  const a4 = document.getElementById('a4');
+  a4.innerHTML = '<div class="title">' + type + '</div><div class="meta"><span>DOC · 2026-1225-01</span><span>依据 GB 排版规范</span></div><div id="docStream"></div><div class="prog" style="max-width:100%"></div>';
+  document.getElementById('copyBtn').disabled = true;
+  document.getElementById('wordBtn').disabled = true;
+
+  const body = DOC_TEMPLATES[type](q, kv);
+  setTimeout(() => {
+    const pg = a4.querySelector('.prog'); if (pg) pg.remove();
+    const target = document.createElement('div');
+    a4.appendChild(target);
+    const parts = body.split('</p>');
+    let idx = 0;
+    const t2 = setInterval(() => {
+      if (idx >= parts.length) {
+        clearInterval(t2);
+        document.getElementById('copyBtn').disabled = false;
+        document.getElementById('wordBtn').disabled = false;
+        btn.innerHTML = '生成文书'; btn.disabled = false;
+        toast('文书生成完毕', 'ok');
+        return;
+      }
+      if (parts[idx].trim()) target.insertAdjacentHTML('beforeend', parts[idx] + (idx < parts.length - 1 ? '</p>' : ''));
+      idx++;
+    }, 240);
+  }, 1300);
+}
+
+/* ================= 案例检索 ================= */
+const CASES = [
+  { n: '(2021)京01民终1234号', c: '中级人民法院', t: '民事', title: '房屋漏水经催告出租人拒不维修，承租人解除合同并获退押金', s: '法院认为：漏水严重影响居住使用，承租人书面催告后出租人仍不履行维修义务，依据民法典第七百一十二条、第七百三十一条，支持解除合同并退还押金。', laws: ['民法典 §712', '民法典 §731'], d: '2021-08-17', court: '北京市第一中级人民法院' },
+  { n: '(2020)沪01民终5678号', c: '中级人民法院', t: '民事', title: '仅有微信转账记录无借条，法院结合聊天记录认定借贷关系成立', s: '法院认为：转账凭证与催款聊天记录相互印证，可认定双方存在借贷合意，判决返还借款本金及利息。', laws: ['民法典 §667'], d: '2020-11-03', court: '上海市第一中级人民法院' },
+  { n: '(2022)深中法民终889号', c: '中级人民法院', t: '民事', title: '承租人拖欠租金，出租人解除合同并主张违约金获部分支持', s: '法院认为：承租人逾期支付租金构成违约，但约定违约金过分高于损失，依法予以酌减。', laws: ['民法典 §585'], d: '2022-05-12', court: '深圳市中级人民法院' },
+  { n: '(2021)粤民终456号', c: '高级人民法院', t: '民事', title: '买卖合同约定违约金过高，二审依实际损失调整为 LPR 一点五倍', s: '法院认为：违约金应以实际损失为基础，兼顾合同履行情况、当事人过错程度酌定。', laws: ['民法典 §585'], d: '2021-12-20', court: '广东省高级人民法院' },
+  { n: '(2019)最高法民再123号', c: '最高人民法院', t: '民事', title: '合同解除后押金返还与损害赔偿可一并主张，再审予以明确', s: '最高法院认为：合同解除后，尚未履行的终止履行；已经履行的，当事人可要求恢复原状或赔偿损失。', laws: ['民法典 §566'], d: '2019-09-28', court: '最高人民法院' },
+  { n: '(2022)京0105民初4567号', c: '基层人民法院', t: '民事', title: '租房押金纠纷：无正当理由扣押金，判决全额退还并支付利息', s: '法院认为：出租人无证据证明押金扣除事由，应全额退还押金并支付占有期间利息。', laws: ['民法典 §712'], d: '2022-03-15', court: '北京市朝阳区人民法院' },
+  { n: '(2023)京01民终9988号', c: '中级人民法院', t: '劳动争议', title: '公司拖欠工资被迫解除劳动合同，员工获经济补偿与欠薪', s: '法院认为：用人单位未及时足额支付劳动报酬，劳动者据此解除合同的，有权主张经济补偿。', laws: ['劳动合同法 §85', '劳动合同法 §46'], d: '2023-04-11', court: '北京市第一中级人民法院' },
+  { n: '(2022)沪0104民初2233号', c: '基层人民法院', t: '劳动争议', title: '违法解除劳动合同，公司支付二倍赔偿金 2N', s: '法院认为：用人单位解除劳动合同不符合法定情形，应按经济补偿标准二倍支付赔偿金。', laws: ['劳动合同法 §87'], d: '2022-08-30', court: '上海市徐汇区人民法院' },
+  { n: '(2021)深中法劳终77号', c: '中级人民法院', t: '劳动争议', title: '加班费举证责任：员工提供考勤截图即可形成初步证据', s: '法院认为：劳动者提供考勤记录截图等初步证据后，用人单位掌握加班事实存在的证据不提供的，承担不利后果。', laws: ['劳动争议司法解释 §42'], d: '2021-06-22', court: '深圳市中级人民法院' },
+  { n: '(2023)粤民终1024号', c: '高级人民法院', t: '知识产权', title: '软件著作权侵权：复制源代码部分结构相同，判赔 200 万元', s: '法院认为：被诉软件与权利软件源代码高度近似，构成实质性相似，侵权成立。', laws: ['著作权法 §53'], d: '2023-07-19', court: '广东省高级人民法院' },
+  { n: '(2022)京知民终55号', c: '中级人民法院', t: '知识产权', title: '商标近似侵权：标识主要部分近似且易致混淆，构成侵权', s: '法院认为：以相关公众的一般注意力为标准，被诉标识与注册商标构成近似，容易导致混淆。', laws: ['商标法 §57'], d: '2022-10-08', court: '北京知识产权法院' },
+  { n: '(2020)浙民终778号', c: '高级人民法院', t: '民事', title: '交通事故对方全责：误工费、护理费、残疾赔偿金计算标准', s: '法院认为：赔偿义务人应赔偿医疗费、误工费、护理费、残疾赔偿金等，各项按法定标准计算。', laws: ['民法典 §1179'], d: '2020-12-14', court: '浙江省高级人民法院' },
+  { n: '(2021)川民终333号', c: '高级人民法院', t: '行政', title: '征收补偿决定遗漏补偿项目，依法撤销并责令重作', s: '法院认为：征收补偿决定未涵盖应予补偿的项目，认定事实不清，依法应予撤销。', laws: ['行政诉讼法 §70'], d: '2021-04-26', court: '四川省高级人民法院' },
+  { n: '(2022)鲁民终666号', c: '中级人民法院', t: '民事', title: '民间借贷利率上限：超过合同成立时 LPR 四倍部分不受保护', s: '法院认为：借贷利率超过一年期贷款市场报价利率四倍的，超出部分约定无效。', laws: ['民间借贷司法解释 §25'], d: '2022-02-17', court: '济南市中级人民法院' },
+];
+const PAGE_SIZE = 6;
+let curPage = 1, curResults = [], curQuery = '';
+function hotSearch(w) { document.getElementById('caseQ').value = w; doSearch(1); }
+function resetFilter() {
+  document.querySelectorAll('[name=ft]')[0].checked = true;
+  document.querySelectorAll('[name=fc]')[0].checked = true;
+  doSearch(1);
+}
+function doSearch(page) {
+  const q = document.getElementById('caseQ').value.trim();
+  const ft = document.querySelector('[name=ft]:checked').value;
+  const fc = document.querySelector('[name=fc]:checked').value;
+  const area = document.getElementById('caseArea');
+  curQuery = q;
+  area.innerHTML = '<div class="sklarea">' +
+    '<div class="sklcase"><div class="skl" style="width:45%"></div><div class="skl" style="width:90%"></div><div class="skl" style="width:70%"></div></div>' +
+    '<div class="sklcase"><div class="skl" style="width:55%"></div><div class="skl" style="width:85%"></div><div class="skl" style="width:60%"></div></div>' +
+    '</div>';
+  document.getElementById('pager').style.display = 'none';
+
+  setTimeout(() => {
+    let list = CASES.filter(c =>
+      (!ft || c.t === ft) && (!fc || c.c === fc) &&
+      (!q || (c.title + c.s + c.n).includes(q))
+    );
+    curResults = list;
+    const total = list.length;
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (page > totalPages) page = totalPages;
+    curPage = page;
+    if (!q) {
+      area.innerHTML = '<div class="initialres">输入关键词开始检索，例如「租房押金」「拖欠工资」</div>';
+      document.getElementById('pager').style.display = 'none';
+      return;
+    }
+    if (total === 0) {
+      area.innerHTML = '<div class="emptyres"><div class="seal">无</div><p>未找到与「' + esc(q) + '」相关的案例</p>' +
+        '<div style="margin-top:16px"><button class="btn btn-soft" style="padding:9px 20px; font-size:13px" onclick="resetFilter()">清空筛选条件重搜</button></div></div>';
+      document.getElementById('pager').style.display = 'none';
+      return;
+    }
+    const slice = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const re = new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+    area.innerHTML = '<div class="rcount">共 <b>' + total + '</b> 条结果 · 第 ' + page + ' / ' + totalPages + ' 页</div>' +
+      slice.map(c =>
+        '<div class="case" onclick="openDrawer(' + CASES.indexOf(c) + ')">' +
+        '<div class="meta"><span>' + c.n + '</span><span class="tp ' + c.t + '">' + c.t + '</span></div>' +
+        '<h4>' + c.title.replace(re, '<em class="hl">$&</em>') + '</h4>' +
+        '<p class="sum">' + c.s.replace(re, '<em class="hl">$&</em>') + '</p>' +
+        '<div class="foot"><span><i>§</i>' + c.laws[0] + '</span><span><i>▤</i>' + c.court + '</span><span><i>◆</i>' + c.d + '</span></div>' +
+        '</div>'
+      ).join('');
+    const pager = document.getElementById('pager');
+    pager.style.display = total > PAGE_SIZE ? 'flex' : 'none';
+    let ph = '<button class="pg" ' + (page <= 1 ? 'disabled' : '') + ' onclick="doSearch(' + (page - 1) + ')">←</button>';
+    for (let i = 1; i <= totalPages; i++) {
+      ph += '<button class="pg ' + (i === page ? 'on' : '') + '" onclick="doSearch(' + i + ')">' + i + '</button>';
+    }
+    ph += '<button class="pg" ' + (page >= totalPages ? 'disabled' : '') + ' onclick="doSearch(' + (page + 1) + ')">→</button>';
+    pager.innerHTML = ph;
+  }, 700);
+}
+
+/* ================= 抽屉 ================= */
+function openDrawer(idx) {
+  const c = CASES[idx];
+  const drawer = document.getElementById('drawer');
+  drawer.innerHTML = '<div class="dskl"><div class="skl" style="width:60%"></div><div class="skl" style="width:90%"></div><div class="skl" style="width:75%"></div></div>';
+  document.getElementById('mask').classList.add('show');
+  drawer.classList.add('show');
+  setTimeout(() => {
+    drawer.innerHTML =
+      '<div class="dh"><h3>' + c.title + '</h3><button class="x" onclick="closeDrawer()">✕</button></div>' +
+      '<div class="kv">' +
+      '<div><div class="k">案号</div><div class="v mono">' + c.n + '</div></div>' +
+      '<div><div class="k">审理法院</div><div class="v">' + c.court + '</div></div>' +
+      '<div><div class="k">裁判日期</div><div class="v">' + c.d + '</div></div>' +
+      '<div><div class="k">案件类型</div><div class="v">' + c.t + ' · ' + c.c + '</div></div>' +
+      '</div>' +
+      '<div class="sect">裁判要旨</div><div class="body">' + c.s + '</div>' +
+      '<div class="sect">引用法条</div><div class="chips-law">' + c.laws.map(l => '<span class="chip-law">' + l + '</span>').join('') + '</div>' +
+      '<div class="sect">裁判文书（节选）</div><div class="body">本院经审理认为，' + c.s + '据此，依照相关法律规定，判决如下：支持当事人相应诉讼请求……</div>' +
+      '<div style="margin-top:22px; display:flex; gap:10px"><button class="btn btn-primary" style="padding:9px 20px; font-size:12.5px" onclick="toast(\'已加入本次咨询参考（原型模拟）\',\'ok\')">加入咨询参考</button>' +
+      '<button class="btn btn-ghost" style="padding:9px 20px; font-size:12.5px" onclick="closeDrawer()">返回列表</button></div>';
+  }, 600);
+}
+function closeDrawer() {
+  document.getElementById('mask').classList.remove('show');
+  document.getElementById('drawer').classList.remove('show');
+}
+</script>
+
+</body>
+</html>

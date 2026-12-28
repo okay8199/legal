@@ -44,7 +44,7 @@ function onKeydown(e) {
         v-if="chat.isStreaming"
         @click="chat.cancelStream()"
         class="px-4 py-2.5 rounded-xl text-sm font-medium text-white cursor-pointer"
-        style="background-color: #ef4444;"
+        style="background-color: #b91c1c;"
       >
         停止
       </button>
