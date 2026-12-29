@@ -1,15 +1,18 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { searchCases, getCaseDetail } from '../api/cases'
 
+const route = useRoute()
 const query = ref('')
+const activeQuery = ref('')
 const courtFilter = ref('')
 const caseTypeFilter = ref('')
 const results = ref([])
 const total = ref(0)
 const loading = ref(false)
 const error = ref('')
-// 是否已经搜过：没搜之前不显示「未找到相关案例」（否则输入框一打字就出现）
+// 是否已经搜过：没搜之前不显示「未找到相关案例」
 const searched = ref(false)
 
 // 详情抽屉
@@ -28,10 +31,6 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize))
 
 async function doSearch(page = 1) {
   const q = query.value.trim()
-  if (!q) {
-    error.value = '请输入搜索关键词'
-    return
-  }
 
   error.value = ''
   loading.value = true
@@ -43,6 +42,7 @@ async function doSearch(page = 1) {
     const data = await searchCases(params)
     results.value = data.cases || []
     total.value = data.total || 0      // 满足条件的总数（后端返回的总数不受本页条数影响）
+    activeQuery.value = q
     searched.value = true
     // 数据变少后请求的页码可能越界（比如停在第 3 页时只剩 2 页数据）：退回最后一页
     if (results.value.length === 0 && total.value > 0 && page > totalPages.value) {
@@ -56,6 +56,13 @@ async function doSearch(page = 1) {
     loading.value = false
   }
 }
+
+onMounted(() => {
+  if (route.query.q) {
+    query.value = String(Array.isArray(route.query.q) ? route.query.q[0] : route.query.q).trim()
+  }
+  doSearch(1)
+})
 
 function searchHot(word) {
   query.value = word
@@ -135,27 +142,27 @@ function handleKeydown(e) {
           <button
             class="text-[11px] cursor-pointer border-none bg-transparent p-0"
             :style="{ color: 'var(--accent)' }"
-            @click="courtFilter = ''; caseTypeFilter = ''; if (searched) doSearch()"
+            @click="courtFilter = ''; caseTypeFilter = ''; doSearch(1)"
           >重置</button>
         </div>
 
         <div class="py-2.5 border-t" :style="{ borderColor: 'var(--border)' }">
           <div class="text-xs mb-1.5" :style="{ color: 'var(--text-muted)' }">案件类型</div>
           <label class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
-            <input type="radio" value="" v-model="caseTypeFilter" @change="searched && doSearch()" class="accent-[#1e3a6e]" /> 全部
+            <input type="radio" value="" v-model="caseTypeFilter" @change="doSearch(1)" class="accent-[#1e3a6e]" /> 全部
           </label>
           <label v-for="t in caseTypeOptions" :key="t" class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
-            <input type="radio" :value="t" v-model="caseTypeFilter" @change="searched && doSearch()" class="accent-[#1e3a6e]" /> {{ t }}
+            <input type="radio" :value="t" v-model="caseTypeFilter" @change="doSearch(1)" class="accent-[#1e3a6e]" /> {{ t }}
           </label>
         </div>
 
         <div class="py-2.5 border-t" :style="{ borderColor: 'var(--border)' }">
           <div class="text-xs mb-1.5" :style="{ color: 'var(--text-muted)' }">法院层级</div>
           <label class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
-            <input type="radio" value="" v-model="courtFilter" @change="searched && doSearch()" class="accent-[#1e3a6e]" /> 全部
+            <input type="radio" value="" v-model="courtFilter" @change="doSearch(1)" class="accent-[#1e3a6e]" /> 全部
           </label>
           <label v-for="c in courtOptions" :key="c" class="flex items-center gap-1.5 text-[13px] py-0.5 cursor-pointer" :style="{ color: 'var(--text-secondary)' }">
-            <input type="radio" :value="c" v-model="courtFilter" @change="searched && doSearch()" class="accent-[#1e3a6e]" /> {{ c }}
+            <input type="radio" :value="c" v-model="courtFilter" @change="doSearch(1)" class="accent-[#1e3a6e]" /> {{ c }}
           </label>
         </div>
       </div>
@@ -191,7 +198,10 @@ function handleKeydown(e) {
 
         <!-- 结果列表 -->
         <template v-else-if="results.length > 0">
-          <div class="text-xs mb-2" :style="{ color: 'var(--text-muted)', fontFamily: 'Consolas, monospace' }">共 {{ total }} 条结果</div>
+          <div class="text-xs mb-2" :style="{ color: 'var(--text-muted)', fontFamily: 'Consolas, monospace' }">
+            <template v-if="activeQuery">共 {{ total }} 条结果</template>
+            <template v-else>共 {{ total }} 条案例（按标题首字母排序）</template>
+          </div>
 
           <div
             v-for="(caseItem, i) in results"

@@ -13,7 +13,7 @@ from typing import List, Dict
 from langchain_core.messages import BaseMessage, SystemMessage, ToolMessage, AIMessage
 
 from app.llm.model_client import get_llm
-from app.llm.prompts import QA_SYSTEM_PROMPT
+from app.llm.prompts import QA_SYSTEM_PROMPT, QA_STYLE_PLAIN_ADDON, QA_STYLE_PRO_ADDON
 from app.agents.tools import search_legal_cases, get_last_cases, reset_last_cases
 
 # stream_answer 产出的控制信号：通知调用方「刚才流出的文字只是工具调用前的过渡语，请丢弃」
@@ -28,9 +28,9 @@ class QAAgent:
     MAX_TOOL_FAILURES = 3    # 连续失败阈值：达到即放弃工具、降级回答
     TOOL_TIMEOUT = 120       # 单次工具调用的墙钟超时（秒）
     HISTORY_WINDOW = 10      # 带给模型的历史对话条数
-    # 每轮开头先攒够这么多字再往外交付：工具调用前的过渡语通常只有一句，
-    # 攒着攒着就随工具调用一起丢弃，不会在页面上闪一下又消失
-    STREAM_HOLD_CHARS = 80
+    # 每轮开头仅首次攒够这么多字再往外交付：工具调用前的过渡语通常只有一句（10~25 字），
+    # 攒着攒着就随工具调用一起丢弃，不会在页面上闪一下又消失；一旦开始交付后立即逐 token 流式输出
+    STREAM_HOLD_CHARS = 30
 
     def __init__(self):
         self.llm = get_llm()
@@ -38,9 +38,10 @@ class QAAgent:
         self.llm_with_tools = self.llm.bind_tools([search_legal_cases])
         self.tools_map = {"search_legal_cases": search_legal_cases}
 
-    def build_system_message(self, feedback: str = None) -> SystemMessage:
-        """人设 + （质检重生成时的）改进意见"""
-        system_content = QA_SYSTEM_PROMPT
+    def build_system_message(self, feedback: str = None, style: str = "plain") -> SystemMessage:
+        """人设 + 表达风格（大白话/专业法条） + （质检重生成时的）改进意见"""
+        style_addon = QA_STYLE_PRO_ADDON if style == "pro" else QA_STYLE_PLAIN_ADDON
+        system_content = QA_SYSTEM_PROMPT + style_addon
         if feedback:
             system_content += (
                 "\n\n## 上一轮质检反馈\n"
@@ -49,21 +50,22 @@ class QAAgent:
             )
         return SystemMessage(content=system_content)
 
-    def build_messages(self, messages: List[BaseMessage], feedback: str = None) -> List[BaseMessage]:
-        """组装 LLM 输入：system（人设 + 质检反馈）+ 最近 10 条对话历史。"""
-        return [self.build_system_message(feedback)] + list(messages)[-self.HISTORY_WINDOW:]
+    def build_messages(self, messages: List[BaseMessage], feedback: str = None, style: str = "plain") -> List[BaseMessage]:
+        """组装 LLM 输入：system（人设 + 风格 + 质检反馈）+ 最近 10 条对话历史。"""
+        return [self.build_system_message(feedback, style)] + list(messages)[-self.HISTORY_WINDOW:]
 
     def build_turn_messages(self, history: List[BaseMessage], turn_messages: List[BaseMessage],
-                            feedback: str = None) -> List[BaseMessage]:
+                            feedback: str = None, style: str = "plain") -> List[BaseMessage]:
         """一轮工具循环内的完整输入：system + 已截断的历史 + 本轮全部工具往返。
 
         截断只对「历史对话」做一次（里面只有用户/助手消息，按条截不会切坏配对）；
         本轮的工具请求与结果必须整段保留——若把它们一起按 10 条截断，
         窗口开头会出现失去上级请求的工具结果，用户当前的问题也会被挤出窗口。
         """
-        return [self.build_system_message(feedback)] + list(history) + list(turn_messages)
+        return [self.build_system_message(feedback, style)] + list(history) + list(turn_messages)
 
-    async def stream_answer(self, messages: List[BaseMessage] = None, feedback: str = None):
+    async def stream_answer(self, messages: List[BaseMessage] = None, feedback: str = None,
+                            style: str = "plain", on_status=None):
         """
         ReAct 循环 + 流式输出：
         - 每一轮 astream 逐 token 输出（开头先攒一小段），同时累积完整 AIMessage
@@ -73,10 +75,10 @@ class QAAgent:
             无 → 这是最终回答，流式已输出完毕，结束
         - 预算耗尽或连续失败 → 降级为无工具 LLM 兜底回答
         """
-        if not feedback:
-            # 仅首轮清空检索缓存；质检重生成轮（feedback 非空）保留上一轮结果，
-            # 否则重生成若未再调工具，sources 会变成空列表
-            reset_last_cases()
+        # 每次进入流式回答都初始化当前节点上下文的检索缓存：
+        # LangGraph 每个节点在独立 ContextVar 中执行，若重试轮跳过 reset 会导致 _cases_holder 为 None，
+        # 工具结果无法写回；保留上一轮 sources 的逻辑交由 workflow._qa_node 合并 state["sources"]。
+        reset_last_cases()
         history = list(messages)[-self.HISTORY_WINDOW:] if messages else []
         turn_messages = []     # 本轮新增：带工具调用的 AI 消息 + 工具结果（完整保留，不截断）
         seen_calls = {}        # 重复调用检测：{(tool_name, 规范化args): 次数}
@@ -90,7 +92,7 @@ class QAAgent:
 
             # ① 流式调用：逐 token 累积完整 response 供后续检查；文字先攒一小段再交付
             async for chunk in self.llm_with_tools.astream(
-                self.build_turn_messages(history, turn_messages, feedback)
+                self.build_turn_messages(history, turn_messages, feedback, style)
             ):
                 if full_response is None:
                     full_response = chunk
@@ -98,11 +100,15 @@ class QAAgent:
                     full_response += chunk
                 if chunk.content:
                     final_text += chunk.content
-                    pending += chunk.content
-                    if len(pending) >= self.STREAM_HOLD_CHARS:
-                        delivered = True
-                        yield AIMessage(content=pending)
-                        pending = ''
+                    if delivered:
+                        # 开头缓冲区已放行，后续每个 token 立即流式输出，避免一段一段蹦字
+                        yield AIMessage(content=chunk.content)
+                    else:
+                        pending += chunk.content
+                        if len(pending) >= self.STREAM_HOLD_CHARS:
+                            delivered = True
+                            yield AIMessage(content=pending)
+                            pending = ''
 
             # ② 模型自主决策：没有工具调用 → 这就是最终回答
             if not (full_response and full_response.tool_calls):
@@ -140,18 +146,31 @@ class QAAgent:
                     continue
 
                 # 护栏 3：执行工具（try/except + 单次超时）
+                if on_status:
+                    on_status("retrieve", "正在检索相似法院判例与法条...", "running")
                 try:
                     tool_result = await asyncio.wait_for(
                         self.tools_map[tool_name].ainvoke(tool_args),
                         timeout=self.TOOL_TIMEOUT,
                     )
                     failures = 0  # 成功即清零：这里维护的是「连续失败」计数
+                    if on_status:
+                        hit_count = len(get_last_cases())
+                        on_status(
+                            "retrieve",
+                            f"已检索相似法院判例（命中 {hit_count} 篇参考）" if hit_count else "已完成判例库检索",
+                            "done",
+                        )
                 except asyncio.TimeoutError:
                     failures += 1
                     tool_result = f"[错误] 工具调用超时（>{self.TOOL_TIMEOUT}s）。"
+                    if on_status:
+                        on_status("retrieve", "判例检索超时，改用法律知识分析", "done")
                 except Exception as e:
                     failures += 1
                     tool_result = f"[错误] 工具调用失败: {e}。"
+                    if on_status:
+                        on_status("retrieve", "判例检索异常，改用法律知识分析", "done")
 
                 # 提醒写进工具结果里：不能作为独立消息夹在「工具请求」与「工具结果」之间，
                 # 那种消息顺序会被部分模型服务商直接拒收
@@ -185,7 +204,7 @@ class QAAgent:
         if not final_text:
             # 用无工具 LLM 基于已有上下文重新生成：输入里始终带着用户的当前问题
             async for chunk in self.llm.astream(
-                self.build_turn_messages(history, turn_messages, feedback)
+                self.build_turn_messages(history, turn_messages, feedback, style)
             ):
                 content = chunk.content or ""
                 if content:
@@ -201,15 +220,22 @@ class QAAgent:
         return self._extract_sources(get_last_cases())
 
     def _extract_sources(self, cases: List[Dict]) -> List[Dict]:
-        """从案例列表中提取前 3 个作为引用来源。"""
+        """从案例列表中提取前 5 个作为引用来源，附带裁判要旨与法条供右侧交互抽屉展示。"""
         sources = []
-        for case in cases[:3]:
+        for case in cases[:5]:
             if not (case.get("title") or case.get("case_number")):
                 continue
+            laws = case.get("laws") or []
+            if isinstance(laws, str):
+                laws = [laws]
             sources.append({
+                "id": case.get("id") or case.get("case_id"),
                 "title": case.get("title"),
-                "case_number": case.get("case_number"),
-                "court": case.get("court"),
+                "case_number": case.get("case_number") or "",
+                "court": case.get("court") or "",
                 "date": case.get("judgment_date") or "",
+                "case_type": case.get("case_type") or "",
+                "content": case.get("summary") or case.get("content") or "",
+                "laws": list(laws)[:6],
             })
         return sources

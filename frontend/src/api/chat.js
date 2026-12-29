@@ -28,22 +28,42 @@ export async function batchSessions(sessionIds, action) {
   return data
 }
 
+export async function parseAttachment(file) {
+  const form = new FormData()
+  form.append('file', file)
+  const { data } = await client.post('/chat/parse-attachment', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
 /**
  * 流式发送消息
  * 返回一个对象 { abort, stream }
- * stream 是一个 AsyncGenerator，yield { content: string } 或 { sources: [...] } 或 { done: true }
+ * stream 是一个 AsyncGenerator，yield { content } / { step } / { clarify } / { sources } / { followups } / { done: true }
  */
-export function streamSendMessage(message, sessionId) {
+export function streamSendMessage(message, sessionId, options = {}) {
   const controller = new AbortController()
 
   async function* generate() {
+    const payloadBody = {
+      message,
+      session_id: sessionId || null,
+      style: options.style || 'plain',
+      skip_clarify: Boolean(options.skipClarify),
+      regenerate: Boolean(options.regenerate),
+    }
+    if (options.attachmentName && options.attachmentText) {
+      payloadBody.attachment_name = options.attachmentName
+      payloadBody.attachment_text = options.attachmentText
+    }
     const response = await fetch('/api/chat/stream', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${localStorage.getItem('token')}`,
       },
-      body: JSON.stringify({ message, session_id: sessionId || null }),
+      body: JSON.stringify(payloadBody),
       signal: controller.signal,
     })
 

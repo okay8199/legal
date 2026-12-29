@@ -78,7 +78,7 @@ const groups = computed(() => {
       continue
     }
     const d = new Date(ts)
-    if (d.toDateString() === now.toDateString()) bucket.today.push(s)
+    if (d.toDateString() === now.toDateString() || ts >= nowTick.value - 60000) bucket.today.push(s)
     else if (nowTick.value - ts < 7 * 86400000) bucket.week.push(s)
     else bucket.earlier.push(s)
   }

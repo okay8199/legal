@@ -26,7 +26,7 @@ class CaseDetail(BaseModel):
 '''-------------查询所有案例------------------'''
 @router.get('/search')
 async def search_cases_get(
-    q: str = Query(..., description="搜索关键词"),
+    q: str = Query("", description="搜索关键词（为空时按标题首字母排序返回全部）"),
     court: Optional[str] = Query(None, description="法院（全名或层级名，如中级人民法院）"),
     case_type: Optional[str] = Query(None, description="案件类型"),
     limit: int = Query(10, ge=1, le=100),

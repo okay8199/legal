@@ -5,11 +5,12 @@
 按 session_id（= thread_id）跨轮次/跨进程恢复；
 ChatMessageRecord 供侧边栏 UI。
 """
+import asyncio
 import uuid
 import json
 import logging
 from datetime import datetime, timezone
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, HTTPException, Depends, Query, UploadFile, File
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Optional, List
@@ -18,8 +19,11 @@ from tortoise.exceptions import IntegrityError
 from app.agents.workflow import workflow
 from app.dependencies import get_current_user
 from app.llm.checkpointer import get_checkpointer
+from app.llm.model_client import get_llm
+from app.llm.prompts import FOLLOWUP_QUESTIONS_PROMPT
 from app.models.chat import ChatSession, ChatMessageRecord
 from app.models.User import User
+from app.rag.document_parser import extract_text_from_bytes
 
 logger = logging.getLogger(__name__)
 router=APIRouter()
@@ -37,6 +41,53 @@ class ChatRequest(BaseModel):
     """聊天请求"""
     message: str
     session_id: Optional[str] = None
+    style: Optional[str] = Field("plain", pattern="^(plain|pro)$")
+    skip_clarify: Optional[bool] = False
+    regenerate: Optional[bool] = False
+    attachment_name: Optional[str] = Field(None, max_length=200)
+    attachment_text: Optional[str] = Field(None, max_length=20000)
+
+
+async def _generate_followups(query: str, answer: str) -> List[str]:
+    """根据本轮问答生成 3 个接地气的下一步追问建议；超时或异常时静默降级。"""
+    if not answer or len(answer.strip()) < 30:
+        return []
+    try:
+        llm = get_llm()
+        prompt = FOLLOWUP_QUESTIONS_PROMPT.format(
+            query=(query or "")[:300],
+            answer=answer[:900],
+        )
+        resp = await asyncio.wait_for(llm.ainvoke(prompt), timeout=8)
+        raw = (getattr(resp, "content", None) or str(resp)).strip()
+        if raw.startswith("```"):
+            raw = raw.strip("`")
+            if raw.startswith("json"):
+                raw = raw[4:].strip()
+        items = json.loads(raw)
+        if isinstance(items, list):
+            return [str(x).strip() for x in items if str(x).strip()][:3]
+    except Exception as e:
+        logger.debug("生成智能追问跳过: %s", e)
+    return []
+
+
+@router.post("/parse-attachment")
+async def parse_chat_attachment(file: UploadFile = File(...), user=Depends(get_current_user)):
+    """解析用户上传的合同/协议/借条文档（PDF/DOCX/TXT/MD），返回纯文本供当前咨询分析。"""
+    raw = await file.read()
+    try:
+        text = extract_text_from_bytes(file.filename or "", raw)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    # 控制上下文长度上限，防止超长合同撑爆模型窗口
+    clipped = text[:12000]
+    return {
+        "filename": file.filename or "未命名文档",
+        "text": clipped,
+        "char_count": len(text),
+        "truncated": len(text) > len(clipped),
+    }
 
 class ChatResponse(BaseModel):
     """聊天响应"""
@@ -87,14 +138,28 @@ async def _ensure_session(session_id:str,user_obj:User)->ChatSession:
     return session
 
 async def _record_messages(session: ChatSession, user_msg: str, assistant_msg: str,
-                           sources: Optional[List[dict]] = None) -> None:
+                           sources: Optional[List[dict]] = None, regenerate: bool = False) -> None:
     """
     把一轮对话写入 ChatMessageRecord，供侧边栏 UI 读取。
     引用来源一并保存：只放在前端内存里的话，刷新页面后「引用来源」就没了。
+    regenerate=True 时原地覆盖该会话最后一条助手消息，不重复插入用户提问。
     """
-    await ChatMessageRecord.create(chat_session=session, role="user", content=user_msg)
-    await ChatMessageRecord.create(chat_session=session, role="assistant", content=assistant_msg,
-                                   sources=sources or None)
+    if regenerate:
+        last_ai = await ChatMessageRecord.filter(
+            chat_session=session, role="assistant"
+        ).order_by("-created_at", "-id").first()
+        if last_ai is not None:
+            last_ai.content = assistant_msg
+            last_ai.sources = sources or None
+            await last_ai.save(update_fields=["content", "sources"])
+        else:
+            await ChatMessageRecord.create(chat_session=session, role="user", content=user_msg)
+            await ChatMessageRecord.create(chat_session=session, role="assistant", content=assistant_msg,
+                                           sources=sources or None)
+    else:
+        await ChatMessageRecord.create(chat_session=session, role="user", content=user_msg)
+        await ChatMessageRecord.create(chat_session=session, role="assistant", content=assistant_msg,
+                                       sources=sources or None)
     # 刷新会话最后活跃时间（与 Tortoise use_tz=False 一致使用 naive UTC）
     session.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     await session.save(update_fields=["updated_at"])
@@ -136,27 +201,54 @@ async def stream_message(request: ChatRequest, user=Depends(get_current_user)):
     # 3. 会话已存在时必须是当前用户的；要在开始输出流之前校验，才能返回规范的 404
     await _check_session_owner(session_id, user_obj)
 
-    # 4. 用户当前发送的消息内容
-    query = request.message
+    # 4. 用户当前发送的消息内容（若带合同/文档附件，拼接文档上下文送给模型，入库保留简洁版）
+    raw_query = request.message.strip()
+    style = request.style or "plain"
+    has_attachment = bool(request.attachment_text and request.attachment_text.strip())
+    skip_clarify = bool(request.skip_clarify) or has_attachment
+    if has_attachment:
+        doc_name = request.attachment_name or "上传文档"
+        query_for_llm = (
+            f"【用户上传的文档：{doc_name}】\n"
+            f"{request.attachment_text.strip()[:12000]}\n\n"
+            f"【用户诉求】\n{raw_query or '请帮我排查这份文档中的潜在法律风险、霸王条款，并给出通俗修改建议。'}"
+        )
+        display_query = f"{raw_query or '请帮我审查这份文档的风险条款'}（已附文档：{doc_name}）"
+    else:
+        query_for_llm = raw_query
+        display_query = raw_query
 
     # 5. 定义异步生成器函数 — 核心流式响应逻辑
     async def generate():
         full_text = ""  # 用于累积完整回复内容，最后写入数据库
+        emitted_clarify = False
 
         # 0. 先下发会话 ID：前端据此把后续多轮消息关联到同一会话、刷新侧边栏
         yield f"data: {json.dumps({'session_id': session_id}, ensure_ascii=False)}\n\n"
 
         try:
             # 6. 调用 LangGraph workflow 的 astream 方法，异步迭代每个输出块
-            #    workflow.astream 会根据 query 和 thread_id 执行图，并逐步返回结果
-            async for chunk in workflow.astream(query=query, thread_id=session_id):
-                # stream_mode="custom" 产出逐 token（{'content': ...}）或重置信号（{'reset': True}）
+            async for chunk in workflow.astream(
+                query=query_for_llm,
+                thread_id=session_id,
+                style=style,
+                skip_clarify=skip_clarify,
+            ):
                 if not isinstance(chunk, dict):
+                    continue
+                if "step" in chunk:
+                    yield f"data: {json.dumps({'step': chunk['step']}, ensure_ascii=False)}\n\n"
+                    continue
+                if "clarify" in chunk:
+                    emitted_clarify = True
+                    yield f"data: {json.dumps({'clarify': chunk['clarify']}, ensure_ascii=False)}\n\n"
+                    continue
+                if "sources" in chunk and chunk["sources"]:
+                    yield f"data: {json.dumps({'sources': chunk['sources']}, ensure_ascii=False)}\n\n"
                     continue
                 content = chunk.get('content')
                 if content:
                     full_text += content           # 累积完整回复
-                    # 以 SSE（Server-Sent Events）格式推送数据：data: {...}\n\n
                     yield f"data: {json.dumps({'content': content}, ensure_ascii=False)}\n\n"
                 elif chunk.get('reset'):
                     # 质检重生成 / 模型转去调用工具：丢弃已累积的内容（过渡语、废弃稿不入库），
@@ -183,13 +275,21 @@ async def stream_message(request: ChatRequest, user=Depends(get_current_user)):
             # 10. 一轮结束后才建会话记录并写入消息（ChatMessageRecord），供前端侧边栏 UI 读取。
             #     被中断或出错的请求不会执行到这里，也就不会留下空会话
             session = await _ensure_session(session_id, user_obj)
-            await _record_messages(session, query, full_text, sources)
+            await _record_messages(
+                session, display_query, full_text, sources, regenerate=bool(request.regenerate)
+            )
 
             # 11. 发送来源引用（如有）
             if sources:
                 yield f"data: {json.dumps({'sources': sources}, ensure_ascii=False)}\n\n"
 
-            # 12. 发送结束标记，通知前端流结束
+            # 12. 正常回答结束后生成 3 个智能追问（动态反问卡片轮次不生成追问）
+            if not emitted_clarify and full_text:
+                followups = await _generate_followups(display_query, full_text)
+                if followups:
+                    yield f"data: {json.dumps({'followups': followups}, ensure_ascii=False)}\n\n"
+
+            # 13. 发送结束标记，通知前端流结束
             yield "data: [DONE]\n\n"
 
         except Exception as e:
@@ -198,8 +298,16 @@ async def stream_message(request: ChatRequest, user=Depends(get_current_user)):
             yield f"data: {json.dumps({'content': f'抱歉，处理出错：{e}'}, ensure_ascii=False)}\n\n"
             yield "data: [DONE]\n\n"
 
-    # 14. 返回 StreamingResponse，media_type 为 text/event-stream，即 SSE 协议
-    return StreamingResponse(generate(), media_type="text/event-stream")
+    # 14. 返回 StreamingResponse，media_type 为 text/event-stream，禁用中间层缓冲确保逐 token 实时推送
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 

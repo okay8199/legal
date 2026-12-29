@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   getTemplates,
   streamGenerateDocument,
@@ -9,6 +10,7 @@ import {
 } from '../api/documents'
 import { renderMarkdown } from '../utils/markdown'
 
+const route = useRoute()
 const templates = ref([])
 const selectedType = ref('')
 // 右侧 A4 预览与导出 Word 绑定的独立文书类型（与左侧未提交的 selectedType 解耦）
@@ -99,6 +101,9 @@ async function fetchHistory(page = 1) {
 }
 
 onMounted(async () => {
+  if (route.query.q) {
+    query.value = String(Array.isArray(route.query.q) ? route.query.q[0] : route.query.q).trim()
+  }
   try {
     templates.value = await getTemplates()
     if (templates.value.length > 0) {

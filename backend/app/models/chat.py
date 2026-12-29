@@ -12,7 +12,9 @@ class ChatSession(Model):
     is_pinned=fields.BooleanField(default=False,description='是否置顶')
     is_archived=fields.BooleanField(default=False,description='是否归档')
     created_at=fields.DatetimeField(auto_now_add=True,description='创建时间')
-    updated_at=fields.DatetimeField(auto_now=True,description='最后更新时间')
+    # 不使用 auto_now=True：use_tz=False 时 Tortoise 会用宿主机本地时区覆盖写入值，
+    # 与 PostgreSQL(UTC) 的 created_at 差 8 小时；由业务层统一写入 naive UTC
+    updated_at=fields.DatetimeField(null=True,description='最后更新时间')
 
     class Meta:
         table='chat_session'
